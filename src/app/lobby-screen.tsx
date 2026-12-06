@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
-import type { SessionState } from "@/competition/contracts";
+import type { SessionState, ShotRequest } from "@/competition/contracts";
+import { BucketBoard, BucketCourt } from "./bucket-court";
 import { Brand } from "./brand";
 import { post, requestData } from "./session-client";
 
@@ -36,8 +37,14 @@ export default function LobbyScreen({
         current &&
         (snapshot.serverNow < current.snapshot.serverNow ||
           (current.snapshot.participant && !snapshot.participant) ||
-          (current.snapshot.participant?.choiceIndex != null &&
-            snapshot.participant?.choiceIndex == null))
+          (current.snapshot.format === "legacyTrivia" &&
+            snapshot.format === "legacyTrivia" &&
+            current.snapshot.participant?.choiceIndex != null &&
+            snapshot.participant?.choiceIndex == null) ||
+          (current.snapshot.format === "arcade" &&
+            snapshot.format === "arcade" &&
+            (current.snapshot.participant?.completedAttempts ?? 0) >
+              (snapshot.participant?.completedAttempts ?? 0)))
       )
         return current;
       return { snapshot, receivedAt };
@@ -124,26 +131,57 @@ export default function LobbyScreen({
   const stage = state?.stage;
   const heading =
     stage === "results"
-      ? "Championship results"
+      ? state?.format === "arcade"
+        ? "Bucket Blitz results"
+        : "Archived trivia results"
       : stage === "trivia"
         ? "Know the Terps"
-        : "Halftime lobby";
-  const question = state?.question;
+        : stage === "bucketBlitz"
+          ? "Bucket Blitz"
+          : "Halftime lobby";
+  const legacy = state?.format === "legacyTrivia" ? state : undefined;
+  const arcade = state?.format === "arcade" ? state : undefined;
+  const question = legacy?.question;
   const participant = state?.participant;
+
+  async function shoot(shot: ShotRequest) {
+    setError("");
+    try {
+      const updated = await requestData<SessionState>(
+        `${path}/shot`,
+        post(shot),
+      );
+      accept(updated);
+      if (
+        updated.format === "arcade" &&
+        updated.participant?.lastShot?.id === shot.attemptId
+      ) {
+        return updated.participant.lastShot.made;
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Try again.");
+    }
+  }
 
   return (
     <main className={board ? "shell board" : "shell"}>
       <Brand />
-      <section className="matchup">
+      <section
+        className={stage === "bucketBlitz" ? "matchup matchup-live" : "matchup"}
+      >
         <div className="match-meta">
           <span className="eyebrow">MARYLAND BASKETBALL</span>
           <span className="demo">SIMULATED GAME</span>
         </div>
         <h1>
-          MARYLAND
-          {event && <span className="opponent">VS {event.opponent}</span>}
+          {stage === "bucketBlitz"
+            ? "BUCKET BLITZ"
+            : (arcade?.session.title ?? "MARYLAND")}
+          {event && stage !== "bucketBlitz" && (
+            <span className="opponent">MARYLAND VS {event.opponent}</span>
+          )}
         </h1>
-        {event && (
+        {event && stage !== "bucketBlitz" && (
           <p className="game-time">
             {new Intl.DateTimeFormat("en-US", {
               dateStyle: "medium",
@@ -200,8 +238,8 @@ export default function LobbyScreen({
                   <Image
                     src={qr}
                     alt="Scan to join TerpRally"
-                    width={192}
-                    height={192}
+                    width={256}
+                    height={256}
                     unoptimized
                   />
                 )}
@@ -214,7 +252,7 @@ export default function LobbyScreen({
                   {participant.displayName}, you’re in.{" "}
                   {seconds === null
                     ? "Waiting for the presenter."
-                    : "Trivia starts when the countdown ends."}
+                    : "Play starts when the countdown ends."}
                 </p>
               ) : (
                 <form
@@ -225,9 +263,9 @@ export default function LobbyScreen({
                   }}
                 >
                   <p className="rules">
-                    This demo awards shared places for equal scores. In the full
-                    competition, exact ties after the scoring criteria are
-                    resolved by a secure random draw.
+                    Each player gets the same shots. Made baskets determine the
+                    round result.
+                    {board ? "" : " This demo round does not award a prize."}
                   </p>
                   <label htmlFor="name">Display name</label>
                   <div className="join-fields">
@@ -243,16 +281,47 @@ export default function LobbyScreen({
                   </div>
                 </form>
               ))}
-            {board && (
-              <ul className="roster">
-                {state.participants.map(({ displayName }, index) => (
-                  <li key={index}>{displayName}</li>
+          </>
+        )}
+        {arcade?.stage === "bucketBlitz" &&
+          arcade.bucket &&
+          (board ? (
+            <BucketBoard activity={arcade.bucket} />
+          ) : arcade.participant ? (
+            <BucketCourt
+              player={arcade.participant}
+              totalAttempts={arcade.bucket.totalAttempts}
+              expired={seconds === 0}
+              shoot={shoot}
+            />
+          ) : (
+            <p>Registration has closed.</p>
+          ))}
+        {arcade?.stage === "results" && arcade.results && (
+          <>
+            <p className="rules">
+              Development round results. No prize was assigned.
+            </p>
+            {arcade.results.length === 0 ? (
+              <p>No participants joined.</p>
+            ) : (
+              <ul className="results bucket-results">
+                {arcade.results.map((result, index) => (
+                  <li key={index}>
+                    <strong>
+                      {result.displayName}
+                      {result.yours ? " (you)" : ""}
+                    </strong>
+                    <span>
+                      {result.baskets}/{arcade.bucket?.totalAttempts} baskets
+                    </span>
+                  </li>
                 ))}
               </ul>
             )}
           </>
         )}
-        {stage === "trivia" && question && (
+        {stage === "trivia" && question && legacy && (
           <>
             <p className="eyebrow">QUESTION 1 OF 1</p>
             <p className="question">{question.prompt}</p>
@@ -262,10 +331,11 @@ export default function LobbyScreen({
                   <li key={option}>{option}</li>
                 ))}
               </ol>
-            ) : participant ? (
-              participant.choiceIndex !== null ? (
+            ) : legacy.participant ? (
+              legacy.participant.choiceIndex !== null ? (
                 <p role="status" className="notice">
-                  Answer locked · {question.choices[participant.choiceIndex]}
+                  Answer locked ·{" "}
+                  {question.choices[legacy.participant.choiceIndex]}
                 </p>
               ) : (
                 <form
@@ -303,16 +373,16 @@ export default function LobbyScreen({
             )}
           </>
         )}
-        {stage === "results" && state?.results && (
+        {stage === "results" && legacy?.results && (
           <>
             {question && "correctIndex" in question && (
               <p>Correct answer · {question.choices[question.correctIndex]}</p>
             )}
-            {state.results.length === 0 ? (
+            {legacy.results.length === 0 ? (
               <p>No participants joined.</p>
             ) : (
               <ul className="results">
-                {state.results.map((result, index) => (
+                {legacy.results.map((result, index) => (
                   <li key={index}>
                     <span>
                       {result.placement}

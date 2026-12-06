@@ -1,14 +1,34 @@
 openapi: 3.0.3
 info:
   title: TerpRally Sessions API
-  version: 0.2.0
+  version: 0.3.0
 servers:
   - url: http://localhost:3000
 paths:
+  /api/presenter:
+    get:
+      operationId: getPresenterAuthorization
+      security:
+        - operatorToken: []
+        - operatorSession: []
+          operatorHeader: []
+      responses:
+        "200": { $ref: "#/components/responses/Presenter" }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: unlockPresenter
+      description: Exchanges an operator bearer token for a signed HTTP-only browser session.
+      security: [{ operatorToken: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/Presenter" }
+        "401": { $ref: "#/components/responses/Error" }
   /api/sessions:
     post:
       operationId: createSession
-      security: [{ operatorToken: [] }]
+      security:
+        - operatorToken: []
+        - operatorSession: []
+          operatorHeader: []
       requestBody:
         required: true
         content:
@@ -21,7 +41,7 @@ paths:
                 reward: { type: string, minLength: 2, maxLength: 80 }
                 tipoffAt: { type: string, format: date-time }
                 mode: { type: string, enum: [accelerated, standard] }
-                triviaSeconds: { type: integer, minimum: 10, maximum: 180 }
+                eventTitle: { type: string, minLength: 2, maxLength: 80 }
       responses:
         "201":
           description: Independent demonstration session
@@ -71,8 +91,11 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Code" }]
     post:
       operationId: startSession
-      description: Locks the trivia content and starts the shared countdown. Retries preserve the original schedule.
-      security: [{ operatorToken: [] }]
+      description: Starts the shared countdown. The arcade game plan is frozen at creation, and retries preserve the original schedule.
+      security:
+        - operatorToken: []
+        - operatorSession: []
+          operatorHeader: []
       responses:
         "200": { $ref: "#/components/responses/Snapshot" }
         "401": { $ref: "#/components/responses/Error" }
@@ -81,6 +104,8 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Code" }]
     post:
       operationId: answerTrivia
+      deprecated: true
+      description: Accepts answers for preserved legacy trivia sessions. New sessions use Bucket Blitz.
       security: [{ participant: [] }]
       requestBody:
         required: true
@@ -95,9 +120,54 @@ paths:
         "200": { $ref: "#/components/responses/Snapshot" }
         "409": { $ref: "#/components/responses/Error" }
         default: { $ref: "#/components/responses/Error" }
+  /api/sessions/{code}/shot:
+    parameters: [{ $ref: "#/components/parameters/Code" }]
+    post:
+      operationId: shootBucketBlitz
+      description: The server scores the normalized upward shooting gesture. An unavailable attempt ID is rejected. Duplicate or out-of-window submissions return 409 without changing previously saved results.
+      security: [{ participant: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attemptId, directionX, directionY, power]
+              properties:
+                attemptId: { type: string, pattern: "^[a-f0-9]{64}$" }
+                directionX:
+                  {
+                    type: number,
+                    minimum: -1,
+                    maximum: 1,
+                    description: X component of a unit vector,
+                  }
+                directionY:
+                  {
+                    type: number,
+                    minimum: 0.05,
+                    maximum: 1,
+                    description: Upward component of a unit vector,
+                  }
+                power: { type: number, minimum: 0.12, maximum: 1 }
+      responses:
+        "200": { $ref: "#/components/responses/Snapshot" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     operatorToken: { type: http, scheme: bearer }
+    operatorSession: { type: apiKey, in: cookie, name: terprally_operator }
+    operatorHeader:
+      {
+        type: apiKey,
+        in: header,
+        name: X-TerpRally-Presenter,
+        description: The browser sends the value 1.,
+      }
     participant: { type: apiKey, in: cookie, name: terprally_player }
   parameters:
     Code:
@@ -106,8 +176,17 @@ components:
       required: true
       schema: { type: string, pattern: "^[A-HJ-NP-Z2-9]{6}$" }
   responses:
+    Presenter:
+      description: Presenter authorization was verified.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [authorized]
+            properties:
+              authorized: { type: boolean, enum: [true] }
     Snapshot:
-      description: Uncached authoritative snapshot. Scores and correctness appear only after the trivia deadline.
+      description: Uncached authoritative snapshot. Public activity and the requesting player's current progress are available during play. Other individual results appear after the deadline.
       content:
         application/json:
           schema:
@@ -123,9 +202,100 @@ components:
               error: { type: string }
   schemas:
     SessionState:
+      oneOf:
+        - $ref: "#/components/schemas/ArcadeSession"
+        - $ref: "#/components/schemas/LegacySession"
+      discriminator:
+        propertyName: format
+        mapping:
+          arcade: "#/components/schemas/ArcadeSession"
+          legacyTrivia: "#/components/schemas/LegacySession"
+    ArcadeSession:
       type: object
       required:
         [
+          format,
+          session,
+          participantCount,
+          participant,
+          serverNow,
+          stage,
+          stageEndsAt,
+          roundIndex,
+          bucket,
+          results,
+        ]
+      properties:
+        format: { type: string, enum: [arcade] }
+        session:
+          allOf:
+            - $ref: "#/components/schemas/Session"
+            - type: object
+              required: [title]
+              properties:
+                title: { type: string }
+        participantCount: { type: integer, minimum: 0 }
+        participant:
+          type: object
+          nullable: true
+          required: [displayName, completedAttempts, baskets, attempt, lastShot]
+          properties:
+            displayName: { type: string }
+            completedAttempts: { type: integer, minimum: 0 }
+            baskets: { type: integer, minimum: 0 }
+            attempt:
+              type: object
+              nullable: true
+              required: [id, ordinal, hoop]
+              properties:
+                id: { type: string }
+                ordinal: { type: integer, minimum: 0 }
+                hoop:
+                  type: object
+                  required: [x, y, radius]
+                  properties:
+                    x: { type: number }
+                    y: { type: number }
+                    radius: { type: number }
+            lastShot:
+              type: object
+              nullable: true
+              required: [id, ordinal, made, precision]
+              properties:
+                id: { type: string }
+                ordinal: { type: integer, minimum: 0 }
+                made: { type: boolean }
+                precision: { type: integer, minimum: 0, maximum: 1000 }
+        serverNow: { type: string, format: date-time }
+        stage: { type: string, enum: [lobby, bucketBlitz, results] }
+        stageEndsAt: { type: string, format: date-time, nullable: true }
+        roundIndex: { type: integer, nullable: true }
+        bucket:
+          type: object
+          nullable: true
+          required: [totalAttempts, completedAttempts, baskets]
+          properties:
+            totalAttempts: { type: integer, enum: [3, 5] }
+            completedAttempts: { type: integer, minimum: 0 }
+            baskets: { type: integer, minimum: 0 }
+        results:
+          type: array
+          nullable: true
+          items:
+            type: object
+            required:
+              [displayName, baskets, completedAttempts, precisionTotal, yours]
+            properties:
+              displayName: { type: string }
+              baskets: { type: integer, minimum: 0 }
+              completedAttempts: { type: integer, minimum: 0 }
+              precisionTotal: { type: integer, minimum: 0 }
+              yours: { type: boolean }
+    LegacySession:
+      type: object
+      required:
+        [
+          format,
           session,
           participantCount,
           participants,
@@ -137,25 +307,8 @@ components:
           results,
         ]
       properties:
-        session:
-          type: object
-          required: [id, code, status, event]
-          properties:
-            id: { type: string, format: uuid }
-            code: { type: string }
-            status: { type: string, enum: [lobby, live, completed] }
-            event:
-              type: object
-              required:
-                [opponent, venue, tipoffAt, reward, rewardNote, simulated, mode]
-              properties:
-                opponent: { type: string }
-                venue: { type: string }
-                tipoffAt: { type: string, format: date-time }
-                reward: { type: string }
-                rewardNote: { type: string }
-                simulated: { type: boolean }
-                mode: { type: string, enum: [accelerated, standard] }
+        format: { type: string, enum: [legacyTrivia] }
+        session: { $ref: "#/components/schemas/Session" }
         participantCount: { type: integer, minimum: 0 }
         participants:
           type: array
@@ -197,3 +350,22 @@ components:
               placement: { type: integer }
               tied: { type: boolean }
               yours: { type: boolean }
+    Session:
+      type: object
+      required: [id, code, status, event]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        status: { type: string, enum: [lobby, live, completed] }
+        event:
+          type: object
+          required:
+            [opponent, venue, tipoffAt, reward, rewardNote, simulated, mode]
+          properties:
+            opponent: { type: string }
+            venue: { type: string }
+            tipoffAt: { type: string, format: date-time }
+            reward: { type: string }
+            rewardNote: { type: string }
+            simulated: { type: boolean }
+            mode: { type: string, enum: [accelerated, standard] }

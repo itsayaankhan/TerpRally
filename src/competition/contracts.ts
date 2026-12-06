@@ -1,21 +1,7 @@
-/**
- * Shared TerpRally contract for the player, board, and presenter clients.
- *
- * The server is authoritative for phase, deadlines, answers, and scores.
- * `serverNow` and `stageEndsAt` are database timestamps. Clients only render
- * the remaining time. `results` and `question.correctIndex` stay private until
- * the trivia deadline has passed. Creative voting and player identification
- * reuse `Stage` later; Phase 1 sessions travel lobby → trivia → results.
- */
+import type { Hoop, ShotInput } from "./bucket-blitz.ts";
 
 export type Mode = "accelerated" | "standard";
-export type Stage =
-  | "lobby"
-  | "trivia"
-  | "creativeSubmission"
-  | "creativeVoting"
-  | "player"
-  | "results";
+export type Stage = "lobby" | "trivia" | "results";
 
 export type SessionStatus = "lobby" | "live" | "completed";
 
@@ -61,7 +47,8 @@ export interface Placement {
   yours: boolean;
 }
 
-export interface SessionState {
+export interface LegacySessionState {
+  format: "legacyTrivia";
   session: {
     id: string;
     code: string;
@@ -85,8 +72,7 @@ export interface CreateSessionRequest {
   tipoffAt?: string;
   reward?: string;
   mode?: Mode;
-  /** Whole seconds the trivia question stays open. Defaults from the selected mode. */
-  triviaSeconds?: number;
+  eventTitle?: string;
 }
 
 export interface CreatedSession {
@@ -107,3 +93,49 @@ export interface AnswerRequest {
 export interface ApiError {
   error: string;
 }
+
+export interface ShotRequest extends ShotInput {
+  attemptId: string;
+}
+
+export interface BucketShot {
+  id: string;
+  ordinal: number;
+  made: boolean;
+  precision: number;
+}
+
+export interface BucketPlayer {
+  displayName: string;
+  completedAttempts: number;
+  baskets: number;
+  attempt: { id: string; ordinal: number; hoop: Hoop } | null;
+  lastShot: BucketShot | null;
+}
+
+export interface BucketResult {
+  displayName: string;
+  baskets: number;
+  completedAttempts: number;
+  precisionTotal: number;
+  yours: boolean;
+}
+
+export interface BucketSessionState {
+  format: "arcade";
+  session: LegacySessionState["session"] & { title: string };
+  participantCount: number;
+  participant: BucketPlayer | null;
+  serverNow: string;
+  stage: "lobby" | "bucketBlitz" | "results";
+  stageEndsAt: string | null;
+  roundIndex: number | null;
+  bucket: {
+    totalAttempts: number;
+    completedAttempts: number;
+    baskets: number;
+  } | null;
+  results: BucketResult[] | null;
+}
+
+export type SessionState = LegacySessionState | BucketSessionState;

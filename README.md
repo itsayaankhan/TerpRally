@@ -1,6 +1,6 @@
 # TerpRally
 
-TerpRally is a live halftime competition for Maryland basketball. Stage 1 supports independent demo sessions, a shared lobby and board, one synchronized trivia question, and persistent results.
+TerpRally is a multiplayer halftime game show for Maryland sporting events. Stage 1 runs Bucket Blitz, a live swipe-to-shoot basketball round with persisted multiplayer results.
 
 ## Local setup
 
@@ -9,7 +9,8 @@ Use Node.js 24 and npm. Open [localhost:3000](http://localhost:3000) after start
 ```sh
 nvm use
 npm ci
-cp .env.example .env.local
+cp -n .env.example .env.local
+# Set DEMO_OPERATOR_TOKEN in .env.local before starting.
 npm run dev
 ```
 
@@ -19,10 +20,13 @@ Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, and
 
 ## Run the demo
 
-1. Open [presenter controls](http://localhost:3000/presenter), enter the operator token, choose a timing profile, and create a demo session.
-2. Open the presentation board. Share its link or QR code, or enter the join code on the home page. For separate identities on one device, use separate browser profiles. For phones, open the board from a host address the phones can reach.
-3. Join from each player browser, then select **Start halftime** in presenter controls. The countdown, question, and results advance automatically.
-4. Create a new session from presenter controls whenever needed. Existing links keep their original results.
+1. Open [presenter controls](http://localhost:3000/presenter), unlock them with the operator token, select a timing profile, and create an event.
+2. Open the presentation board in its own tab. In three separate browser profiles or devices, open the player link or scan the QR, then join with distinct names. Confirm the board shows three joined.
+3. Select **Start halftime**. On each player screen, drag upward from the ball toward the hoop and release. Drag farther for more power and use the dotted preview to aim. Accelerated mode gives each player three attempts in 30 seconds.
+4. Watch the board's shot and basket totals update. Refresh a player to confirm their remaining attempts persist, and refresh the presenter to confirm the event is restored.
+5. Let the round finish and compare results. Create a new event and check that the previous board still shows its original results.
+
+For phones on the same Wi-Fi, run `npm run dev -- --hostname 0.0.0.0` and open `http://<host-LAN-IP>:3000/presenter` on the presenter computer. On macOS, `ipconfig getifaddr en0` usually returns the Wi-Fi address. Use that same reachable origin for the presenter and board so their links and QR point to the LAN address. Networks with client isolation require another shared network or a hosted deployment.
 
 See [the product specification](docs/PRODUCT.md) and [stage progress](PROGRESS.md).
 

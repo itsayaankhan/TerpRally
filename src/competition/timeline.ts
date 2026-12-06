@@ -23,3 +23,33 @@ export function getPhaseOne(
   }
   return { stage: "results", stageEndsAt: null };
 }
+
+export function gamePhase<Game extends string>(
+  startsAt: number | null,
+  now: number,
+  plan: readonly { game: Game; seconds: number }[],
+): {
+  stage: "lobby" | Game | "results";
+  stageEndsAt: string | null;
+  roundIndex: number | null;
+} {
+  if (startsAt === null || now < startsAt) {
+    return {
+      stage: "lobby",
+      stageEndsAt: startsAt === null ? null : new Date(startsAt).toISOString(),
+      roundIndex: null,
+    };
+  }
+  let endsAt = startsAt;
+  for (const [roundIndex, round] of plan.entries()) {
+    endsAt += round.seconds * 1000;
+    if (now < endsAt) {
+      return {
+        stage: round.game,
+        stageEndsAt: new Date(endsAt).toISOString(),
+        roundIndex,
+      };
+    }
+  }
+  return { stage: "results", stageEndsAt: null, roundIndex: null };
+}

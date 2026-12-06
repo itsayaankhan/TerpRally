@@ -1,45 +1,24 @@
 import "server-only";
-import {
-  createHash,
-  randomBytes,
-  randomInt,
-  timingSafeEqual,
-} from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { isJoinCode, normalizeJoinCode } from "@/competition/codes";
-import type {
-  Mode,
-  PublicQuestion,
-  SessionState,
-} from "@/competition/contracts";
+import type { PublicQuestion, SessionState } from "@/competition/contracts";
 import { demonstration } from "@/competition/defaults";
 import { placements } from "@/competition/results";
 import { visibleText } from "@/competition/text";
 import { getPhaseOne } from "@/competition/timeline";
 import { database } from "./db";
-import { operatorToken } from "./env";
+import { authorized, digest } from "./presenter";
+import { bucketSnapshot, saveBucketShot, type SessionRow } from "./bucket";
+import { isShotInput } from "@/competition/bucket-blitz";
+import { gamePlan } from "@/competition/game-plan";
 
 const cookieName = "terprally_player";
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-function digest(value: string) {
-  return createHash("sha256").update(value).digest("hex");
-}
-
 function identity(request: NextRequest) {
   const token = request.cookies.get(cookieName)?.value;
   return token && /^[a-f0-9]{64}$/.test(token) ? token : undefined;
-}
-
-function authorized(request: NextRequest) {
-  const token = operatorToken();
-  return Boolean(
-    token &&
-    timingSafeEqual(
-      Buffer.from(digest(request.headers.get("authorization") ?? "")),
-      Buffer.from(digest(`Bearer ${token}`)),
-    ),
-  );
 }
 
 function respond(body: object, status = 200) {
@@ -72,25 +51,13 @@ async function snapshot(
   token?: string,
 ): Promise<SessionState | null> {
   const db = await database();
-  const [session] = await db.query<{
-    id: string;
-    opponent: string;
-    tipoff_at: Date;
-    venue: string;
-    reward_title: string;
-    reward_note: string;
-    mode: Mode;
-    starts_at: Date | null;
-    trivia_seconds: number;
-    finalized_at: Date | null;
-    server_now: Date;
-  }>(
-    `select id, opponent, tipoff_at, venue, reward_title, reward_note, mode,
-      starts_at, trivia_seconds, finalized_at, clock_timestamp() as server_now
-      from rally.sessions where join_code = $1`,
+  const [session] = await db.query<SessionRow & Record<string, unknown>>(
+    `select *, clock_timestamp() as server_now from rally.sessions where join_code = $1`,
     [code],
   );
   if (!session) return null;
+  if (session.game_plan)
+    return bucketSnapshot(code, session, session.game_plan, token);
 
   const phase = getPhaseOne(
     session.starts_at?.getTime() ?? null,
@@ -137,6 +104,7 @@ async function snapshot(
 
   const player = participants.find(({ yours }) => yours);
   return {
+    format: "legacyTrivia",
     session: {
       id: session.id,
       code,
@@ -215,15 +183,9 @@ export async function createSession(request: NextRequest) {
         400,
       );
     }
-    const seconds = input.triviaSeconds ?? demonstration.triviaSeconds[mode];
-    if (
-      typeof seconds !== "number" ||
-      !Number.isInteger(seconds) ||
-      seconds < 10 ||
-      seconds > 180
-    ) {
-      return fail("Trivia duration must be 10–180 whole seconds.", 400);
-    }
+    const title = visibleText(input.eventTitle ?? "Maryland Halftime", 2, 80);
+    if (!title)
+      return fail("Enter an event title with 2–80 visible characters.", 400);
 
     const db = await database();
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -233,7 +195,9 @@ export async function createSession(request: NextRequest) {
       ).join("");
       try {
         const [created] = await db.query<{ id: string }>(
-          "select rally.create_session($1, $2, $3, $4, $5, $6, $7, $8) as id",
+          `insert into rally.sessions
+            (join_code, opponent, tipoff_at, venue, mode, reward_title, reward_note, event_title, game_plan, trivia_seconds)
+            values ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, 20) returning id`,
           [
             code,
             opponent,
@@ -242,7 +206,8 @@ export async function createSession(request: NextRequest) {
             mode,
             reward,
             demonstration.rewardNote,
-            seconds,
+            title,
+            JSON.stringify(gamePlan(mode)),
           ],
         );
         return respond(
@@ -269,7 +234,7 @@ export async function createSession(request: NextRequest) {
   }
 }
 
-type SessionAction = "read" | "join" | "answer" | "start";
+type SessionAction = "read" | "join" | "answer" | "start" | "shot";
 
 export async function handleSession(
   request: NextRequest,
@@ -338,9 +303,58 @@ export async function handleSession(
       }
     }
 
+    if (action === "shot") {
+      if (!token) return fail("Open the player lobby first.", 400);
+      const input = await json(request);
+      if (
+        !input ||
+        typeof input.attemptId !== "string" ||
+        !/^[a-f0-9]{64}$/.test(input.attemptId) ||
+        !isShotInput(input)
+      ) {
+        return fail("Send a valid shooting gesture and attempt ID.", 400);
+      }
+      const outcome = await saveBucketShot(code, token, {
+        attemptId: input.attemptId,
+        directionX: input.directionX,
+        directionY: input.directionY,
+        power: input.power,
+      });
+      switch (outcome) {
+        case "ok":
+          break;
+        case "missing":
+          return fail("Session not found.", 404);
+        case "closed":
+          return fail("Bucket Blitz is closed.", 409);
+        case "duplicate":
+          return fail("This shot was already saved.", 409);
+        case "not_joined":
+          return fail("Join the session before shooting.", 403);
+        case "invalid":
+          return fail("This shooting attempt is unavailable.", 400);
+        default:
+          throw new Error("Unexpected shot outcome.");
+      }
+    }
+
     if (action === "start") {
       const db = await database();
-      await db.query("select * from rally.start_session($1)", [code]);
+      const [game] = await db.query<{ arcade: boolean }>(
+        "select game_plan is not null as arcade from rally.sessions where join_code = $1",
+        [code],
+      );
+      if (!game) return fail("Session not found.", 404);
+      if (game.arcade) {
+        await db.query(
+          `update rally.sessions
+           set starts_at = date_trunc('milliseconds', clock_timestamp()) + make_interval(secs => countdown_seconds)
+           where join_code = $1 and starts_at is null`,
+          [code],
+        );
+      } else {
+        await db.query("select * from rally.start_session($1)", [code]);
+      }
     }
 
     const state = await snapshot(code, token);

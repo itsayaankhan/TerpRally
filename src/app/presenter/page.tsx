@@ -1,18 +1,77 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CreatedSession, SessionState } from "@/competition/contracts";
 import { demonstration } from "@/competition/defaults";
 import { Brand } from "../brand";
 import { post, requestData } from "../session-client";
 
+const headers = { "X-TerpRally-Presenter": "1" };
+const activeKey = "terprally.activeSession";
+
+function operatorPost(body: object): RequestInit {
+  return {
+    ...post(body),
+    headers: { ...headers, "Content-Type": "application/json" },
+  };
+}
+
 export default function Presenter() {
   const [token, setToken] = useState("");
-  const [created, setCreated] = useState<CreatedSession>();
-  const [started, setStarted] = useState(false);
+  const [authorized, setAuthorized] = useState(false);
+  const [code, setCode] = useState("");
+  const [state, setState] = useState<SessionState>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const invite = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void requestData("/api/presenter", { headers, signal: controller.signal })
+      .then(() => {
+        if (controller.signal.aborted) return;
+        setAuthorized(true);
+        try {
+          setCode(localStorage.getItem(activeKey) ?? "");
+        } catch {}
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!code || !authorized) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const next = await requestData<SessionState>(
+          `/api/sessions/${code}?view=board`,
+          { signal: controller.signal },
+        );
+        if (!controller.signal.aborted)
+          setState((current) =>
+            current?.session.code === code && current.serverNow > next.serverNow
+              ? current
+              : next,
+          );
+      } catch {
+        if (!controller.signal.aborted)
+          setError(
+            "Could not restore the active session. Try opening its board.",
+          );
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(refresh, 1000);
+      }
+    }
+    void refresh();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [authorized, code]);
 
   async function operate(action: () => Promise<void>) {
     setPending(true);
@@ -20,129 +79,229 @@ export default function Presenter() {
     try {
       await action();
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Presenter action failed.",
-      );
+      const message =
+        cause instanceof Error ? cause.message : "Presenter action failed.";
+      if (message === "Operator authorization required.") setAuthorized(false);
+      setError(message);
     } finally {
       setPending(false);
     }
   }
+
+  const active = state?.session.code === code ? state : undefined;
+  const started =
+    active && (active.stage !== "lobby" || active.stageEndsAt !== null);
+  const joinPath = code ? `/play/${code}` : "";
+  const shareUrl =
+    joinPath && typeof window !== "undefined"
+      ? new URL(joinPath, window.location.origin).href
+      : "";
 
   return (
     <main className="shell">
       <Brand />
       <section className="lobby">
         <h2>Presenter controls</h2>
-        <p className="rules">
-          Each new session has its own join code and results.
-        </p>
-        <form
-          className="configuration"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = new FormData(event.currentTarget);
-            void operate(async () => {
-              setCreated(
-                await requestData<CreatedSession>(
+        {!authorized ? (
+          <form
+            className="configuration"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void operate(async () => {
+                await requestData("/api/presenter", post({}, token));
+                setToken("");
+                setAuthorized(true);
+                try {
+                  setCode(localStorage.getItem(activeKey) ?? "");
+                } catch {}
+              });
+            }}
+          >
+            <label>
+              Operator token
+              <input
+                type="password"
+                autoComplete="off"
+                value={token}
+                onChange={(event) => setToken(event.target.value)}
+                required
+              />
+            </label>
+            <div className="join-fields">
+              <button disabled={pending}>Unlock presenter</button>
+            </div>
+          </form>
+        ) : (
+          <form
+            className="configuration"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              void operate(async () => {
+                const created = await requestData<CreatedSession>(
                   "/api/sessions",
-                  post(Object.fromEntries(form), token),
-                ),
-              );
-              setStarted(false);
-            });
-          }}
-        >
-          <label>
-            Operator token
-            <input
-              type="password"
-              autoComplete="off"
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
-              required
-            />
-          </label>
-          <label>
-            Opponent
-            <input
-              name="opponent"
-              defaultValue={demonstration.opponent}
-              required
-              maxLength={48}
-            />
-          </label>
-          <label>
-            Venue
-            <input
-              name="venue"
-              defaultValue={demonstration.venue}
-              required
-              maxLength={48}
-            />
-          </label>
-          <label>
-            Tipoff (include timezone)
-            <input
-              name="tipoffAt"
-              defaultValue={demonstration.tipoffAt}
-              required
-            />
-          </label>
-          <label>
-            Example reward
-            <input
-              name="reward"
-              defaultValue={demonstration.reward}
-              required
-              maxLength={80}
-            />
-          </label>
-          <label>
-            Timing profile
-            <select name="mode" defaultValue={demonstration.mode}>
-              <option value="accelerated">Accelerated · 20 seconds</option>
-              <option value="standard">Standard · 45 seconds</option>
-            </select>
-          </label>
-          <div className="join-fields">
-            <button disabled={pending}>Create demo session</button>
-          </div>
-        </form>
+                  operatorPost(Object.fromEntries(form)),
+                );
+                try {
+                  localStorage.setItem(activeKey, created.code);
+                } catch {}
+                setCopied(false);
+                setCode(created.code);
+              });
+            }}
+          >
+            <label>
+              Event title
+              <input
+                name="eventTitle"
+                defaultValue="Maryland Halftime"
+                required
+                maxLength={80}
+              />
+            </label>
+            <label>
+              Opponent
+              <input
+                name="opponent"
+                defaultValue={demonstration.opponent}
+                required
+                maxLength={48}
+              />
+            </label>
+            <label>
+              Venue
+              <input
+                name="venue"
+                defaultValue={demonstration.venue}
+                required
+                maxLength={48}
+              />
+            </label>
+            <label>
+              Tipoff (include timezone)
+              <input
+                name="tipoffAt"
+                defaultValue={demonstration.tipoffAt}
+                required
+              />
+            </label>
+            <label>
+              Example reward
+              <input
+                name="reward"
+                defaultValue={demonstration.reward}
+                required
+                maxLength={80}
+              />
+            </label>
+            <label>
+              Timing profile
+              <select name="mode" defaultValue={demonstration.mode}>
+                <option value="accelerated">
+                  Accelerated · 3 shots / 30 seconds
+                </option>
+                <option value="standard">
+                  Standard · 5 shots / 60 seconds
+                </option>
+              </select>
+            </label>
+            <div className="join-fields">
+              <button disabled={pending}>Create new event</button>
+            </div>
+          </form>
+        )}
         {error && (
           <p role="alert" className="notice">
             {error}
           </p>
         )}
       </section>
-      {created && (
+      {authorized && code && (
         <section className="lobby">
-          <h2>Session {created.code}</h2>
+          <div className="lobby-heading">
+            <h2>Session {code}</h2>
+            {active && (
+              <span className="count">{active.participantCount} joined</span>
+            )}
+          </div>
           <p>
-            <Link href={created.joinPath}>Player lobby</Link> ·{" "}
-            <Link href={created.boardPath} target="_blank">
+            <Link href={joinPath}>Player lobby</Link> ·{" "}
+            <Link href={`/board/${code}`} target="_blank">
               Open presentation board
             </Link>
           </p>
           <div className="join-fields">
+            <input
+              aria-label="Invitation link"
+              ref={invite}
+              readOnly
+              value={shareUrl}
+              onFocus={(event) => event.target.select()}
+            />
             <button
-              disabled={pending || started}
+              onClick={async () => {
+                try {
+                  if (navigator.clipboard)
+                    await navigator.clipboard.writeText(shareUrl);
+                  else {
+                    invite.current?.select();
+                    if (!document.execCommand("copy")) return;
+                  }
+                  setCopied(true);
+                } catch {
+                  invite.current?.select();
+                }
+              }}
+            >
+              {copied ? "Copied" : "Copy invite"}
+            </button>
+          </div>
+          <div className="join-fields">
+            <button
+              disabled={pending || !active || Boolean(started)}
               onClick={() =>
                 void operate(async () => {
-                  await requestData<SessionState>(
-                    `/api/sessions/${created.code}/start`,
-                    post({}, token),
+                  setState(
+                    await requestData<SessionState>(
+                      `/api/sessions/${code}/start`,
+                      operatorPost({}),
+                    ),
                   );
-                  setStarted(true);
                 })
               }
             >
               Start halftime
             </button>
           </div>
-          {started && (
-            <p className="notice" role="status">
-              Halftime scheduled. The board follows the shared countdown.
+          {active?.stage === "bucketBlitz" && (
+            <p className="notice">
+              Bucket Blitz is live · {active.bucket?.completedAttempts} shots
+              taken
             </p>
+          )}
+          {started && active?.stage === "lobby" && (
+            <p className="notice" role="status">
+              Halftime scheduled.
+            </p>
+          )}
+          {active?.format === "arcade" && active.results && (
+            <div className="notice">
+              <h3>Bucket Blitz results</h3>
+              {active.results.length === 0 ? (
+                <p>No participants joined.</p>
+              ) : (
+                <ul className="results bucket-results">
+                  {active.results.map((row, index) => (
+                    <li key={index}>
+                      <strong>{row.displayName}</strong>
+                      <span>
+                        {row.baskets}/{active.bucket?.totalAttempts} baskets
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
         </section>
       )}
