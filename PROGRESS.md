@@ -1,20 +1,22 @@
 # TerpRally progress
 
-## Hackathon rehearsal build
+## Stage 3
 
-- Accelerated sessions now run a synchronized opening, five Bucket Blitz shot windows, a six-second handoff, two Clutch Time plays, and a championship reveal. Existing sessions keep their frozen plan and scoring rules.
-- Bucket Blitz acknowledges identical championship-shot retries, recovers lost responses with a bounded retry and state read, and rejects changed or expired inputs. The court shows personalized make and miss feedback. Clutch Time animates four-pass and six-pass plays on a Maryland-themed playbook.
-- The database finalizes eligible rankings, resolves exact ties once, and assigns one example reward. The winner's browser and the authorized presenter can read its private reference. The operator can cancel an unfinished session and start a new event.
-- Added the system design, judge Q&A, demo runbook and repeatable concurrent workload. See `docs/SYSTEM_DESIGN.md` for timings and latency.
+- Quick Rally retains Bucket Blitz, Clutch Time, the championship reveal and the existing 74-second schedule.
+- Full Halftime Rally adds Terp Takes and finishes on a 242-second schedule. Its local prompt bank, phases, shot opportunities and memory plays are frozen per session.
+- Terp Takes accepts one screened short response, assigns anonymous comparisons, persists one vote per matchup, and recalculates coverage after a presenter hides a response. The stadium shares only the prompt and aggregates.
+- Championship scoring applies the configured normalized components, coverage fallback, objective and game-specific tiebreakers, and transactional exact-tie resolution. The champion has a private reward screen. The presenter can record distribution once.
+- Display names and takes are screened locally. The presenter sees accepted takes and a rejection count without the rejected text.
 
 ## Verified locally
 
-- Passed formatting, ESLint, TypeScript, 12 unit tests, production build and Postman OpenAPI syntax validation.
-- Production workloads completed with 10, 30 and 45 independent simulated players and zero unexpected HTTP or polling failures. At 30 players state p95 was 71 ms and accepted gameplay totals were 58 shots and 58 plays. Results were available about 70 seconds after Start.
-- Isolated Chrome rehearsal covered two phone-sized touch viewports and desktop, a deliberately dropped shot response, refresh recovery, all five shot windows, watch and reproduce, and reward-reference privacy. Start through the post-reveal presenter check took 74.4 seconds. The complete podium fit in a 1280×720 viewport. A separate empty demo assigned no winner or reward.
+- Quick Rally production smoke and three-browser rehearsal passed. The browser walkthrough reached the reveal in 74.4 seconds.
+- Full Halftime Rally production API runs completed with 3, 4 and 30 distinct players and zero unexpected failures. The 30-player cohort saved 30 takes and 150 votes. Full exposure and latency results are in `docs/SYSTEM_DESIGN.md`.
+- Unit and database tests cover text filtering, small and large allocations, hidden comparisons, scoring, tie order, fallback and stable reward persistence.
+
+- Full Rally browser rehearsal completed in 242.3 seconds with three profiles. It verified a rejected draft followed by a successful take, anonymous voting, objective gameplay, and winner-only reward visibility. The dedicated reward page was separately checked with winning, losing and anonymous browser identities.
 
 ## Remaining rehearsal work
 
-- Public deployment needs an authorized hosting project and a populated shared PostgreSQL connection. Rehearse the public HTTPS QR and mobile cookies over cellular.
-- Real-device group testing and difficulty calibration remain open. Scripted input verifies gameplay and server outcomes. It cannot establish how quickly first-time players understand or master the games.
-- The reference supports the controlled example reward. A live giveaway needs approved terms and stronger participant verification.
+- Public HTTPS hosting, shared PostgreSQL and physical phones still need rehearsal.
+- Local keyword screening cannot understand all harassment or inappropriate contextual humor. A live giveaway needs staffed moderation, approved terms, and stronger participant verification.
