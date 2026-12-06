@@ -1,5 +1,5 @@
-import type { TakesRound } from "./terp-takes.ts";
-import type { ClutchRound } from "./clutch-time.ts";
+import { takesRounds, type TakesRound } from "./terp-takes.ts";
+import { clutchRound, type ClutchRound } from "./clutch-time.ts";
 import type { Hoop } from "./bucket-blitz.ts";
 import type { Mode } from "./contracts.ts";
 
@@ -87,4 +87,35 @@ export function continuousBucketRound(mode: Mode): BucketBlitzRound {
     scoring: "continuous",
     attempts: [demoBucketRound().attempts[0]],
   };
+}
+
+export function rallyPlan(
+  mode: Mode,
+  choose: (max: number) => number,
+  prompt: string,
+): GamePlan {
+  const full = mode === "standard";
+  const bucket = continuousBucketRound(mode);
+  return [
+    {
+      ...bucket,
+      attempts: [
+        {
+          ...bucket.attempts[0],
+          radius: 0.093,
+          motion: {
+            travel: 0.145,
+            frequency: 0.16,
+            acceleration: 0.16,
+            flightMs: 590,
+          },
+        },
+      ],
+    },
+    { game: "transition", seconds: full ? 3 : 4 },
+    clutchRound(full, choose, !full),
+    ...(full
+      ? [{ game: "transition" as const, seconds: 2 }, ...takesRounds(prompt)]
+      : []),
+  ];
 }

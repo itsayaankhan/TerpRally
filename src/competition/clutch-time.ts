@@ -119,10 +119,20 @@ export function isReproduction(
   length?: number,
 ): value is PositionId[] {
   return (
-    Array.isArray(value) &&
+    isMemoryInput(value) &&
     value.length >= 3 &&
-    value.length <= 9 &&
-    (length === undefined || value.length === length) &&
+    (length === undefined || value.length === length)
+  );
+}
+
+export function isMemoryInput(
+  value: unknown,
+  maximum = 9,
+): value is PositionId[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= maximum &&
     value.every((id) => positions.some((position) => position.id === id))
   );
 }

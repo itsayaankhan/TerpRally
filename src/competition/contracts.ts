@@ -102,10 +102,12 @@ export interface ShotRequest extends ShotInput {
 
 export interface ContinuousShotRequest extends ShotInput {
   shotId: string;
+  releasedAtMs?: number;
 }
 
 export interface ContinuousShotReceipt {
   shotId: string;
+  hoopX?: number;
   made: boolean;
   precision: number;
   baskets: number;
@@ -145,6 +147,7 @@ export interface ClutchState {
   endsAt: string;
   completed: number;
   locked: boolean;
+  submittedCount?: number;
   shownSequence: PositionId[] | null;
 }
 
@@ -173,6 +176,7 @@ export interface ArcadeSessionState {
     | "transition"
     | "clutchTime"
     | "results"
+    | "reveal"
     | "takesIntro"
     | "takesSubmit"
     | "takesVote"
@@ -187,6 +191,7 @@ export interface ArcadeSessionState {
     baskets: number;
   } | null;
   stageStartsAt: string | null;
+  nextGame?: "clutchTime" | "terpTakes" | "championship";
   clutch: ClutchState | null;
   clutchTotalPositions: number | null;
   results: ArcadeResult[] | null;

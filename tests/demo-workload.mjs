@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
+import { movingHoopAt } from "../src/competition/bucket-blitz.ts";
 import { positions } from "../src/competition/clutch-time.ts";
 
 const base = process.env.TERPRALLY_TEST_URL ?? "http://localhost:3000";
@@ -134,12 +135,25 @@ export async function runDemo(count) {
     );
     const shooters = count === 1 ? identities : identities.slice(0, -1);
     const hoop = round[0].bucket.continuousHoop;
-    const payload = (center) => ({
-      shotId: randomUUID(),
-      directionX: 0,
-      directionY: 1,
-      power: center ? (hoop.depth - 0.05) / 1.375 : 0.2,
-    });
+    const bucketEnd = Date.parse(round[0].stageEndsAt);
+    const payload = (center) => {
+      const releasedAtMs = Date.now();
+      const target = movingHoopAt(
+        hoop,
+        releasedAtMs - begins + (hoop.motion?.flightMs ?? 0),
+        bucketEnd - begins,
+      );
+      const dx = center ? (target.x - 0.5) / 0.8 : 0;
+      const dy = center ? (target.depth - 0.05) / 1.375 : 0.2;
+      const power = Math.hypot(dx, dy);
+      return {
+        shotId: randomUUID(),
+        releasedAtMs,
+        directionX: dx / power,
+        directionY: dy / power,
+        power,
+      };
+    };
     const initial = payload(true);
     const two = await Promise.all([
       shoot(identities[0], initial),
@@ -151,7 +165,6 @@ export async function runDemo(count) {
       ),
     );
     await shoot(identities[0], { ...initial, power: 0.25 }, 409);
-    const bucketEnd = Date.parse(round[0].stageEndsAt);
     const bursts = Number(process.env.TERPRALLY_SHOT_BURSTS ?? 10);
     assert.ok(Number.isInteger(bursts) && bursts >= 2 && bursts <= 30);
     for (let burst = 0; burst < bursts; burst++) {
@@ -236,6 +249,16 @@ export async function runDemo(count) {
     await delay(Math.max(0, untilEnd - Date.now() + 100));
     if (count > 1) await play(identities.at(-1), 1, next, 409);
     await play(identities[0], 1, next);
+    const beforeReveal = await read(identities[0]);
+    assert.equal(beforeReveal.stage, "reveal");
+    assert.equal(beforeReveal.results, null);
+    assert.equal(beforeReveal.championship.rewardReference, null);
+    await delay(
+      Math.max(
+        0,
+        Date.parse(beforeReveal.championship.revealAt) - Date.now() + 125,
+      ),
+    );
     const finalizeStart = performance.now();
     const final = await Promise.all([...identities, undefined].map(read));
     const finalizationBurstMs = Math.round(performance.now() - finalizeStart);

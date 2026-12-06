@@ -10,9 +10,8 @@ test("continuous SQL writes are idempotent, rate-limited, deadline-bound and nor
   const root = new URL("../supabase/migrations/", import.meta.url);
   try {
     const names = (await readdir(root)).sort();
-    const fallbackMigration = names.pop();
-    const latest = names.pop();
-    for (const filename of names)
+    const latest = names.findIndex((name) => name.startsWith("202612060009"));
+    for (const filename of names.slice(0, latest))
       await db.exec(await readFile(new URL(filename, root), "utf8"));
     const rows = async (sql, params) => (await db.query(sql, params)).rows;
     async function create(code, bucket, sequences, elapsed) {
@@ -39,8 +38,8 @@ test("continuous SQL writes are idempotent, rate-limited, deadline-bound and nor
     await assert.rejects(rows("select rally.finalize_bucket($1)", [bad]), {
       code: "22023",
     });
-    await db.exec(await readFile(new URL(latest, root), "utf8"));
-    await db.exec(await readFile(new URL(fallbackMigration, root), "utf8"));
+    for (const filename of names.slice(latest))
+      await db.exec(await readFile(new URL(filename, root), "utf8"));
     assert.deepEqual(
       await Promise.all([
         rows("select rally.finalize_bucket($1) as ok", [bad]),
@@ -136,6 +135,56 @@ test("continuous SQL writes are idempotent, rate-limited, deadline-bound and nor
       ranking.filter(({ reward_reference }) => reward_reference !== null)
         .length,
       1,
+    );
+    const shortId = await create(
+      "SHRTLY",
+      continuousBucketRound("accelerated"),
+      [watch],
+      1,
+    );
+    const [{ id: shortPlayer }] = await rows(
+      "insert into rally.session_participants(session_id,identity_hash,display_name) values ($1,$2,'Short Play') returning id",
+      [shortId, identity(1)],
+    );
+    const opens = new Date(Date.now() - 3000).toISOString();
+    const closes = new Date(Date.now() + 3000).toISOString();
+    const shotId = randomUUID();
+    const movingQuery =
+      "select outcome, released_ms from rally.save_moving_shot($1,$2,$3,0,1,0.6,true,500,$4,$5)";
+    assert.deepEqual(
+      await rows(movingQuery, [shortId, identity(1), shotId, 1000, 1001]),
+      [{ outcome: "ok", released_ms: 1001 }],
+    );
+    assert.deepEqual(
+      await rows(movingQuery, [shortId, identity(1), shotId, 1000, 2000]),
+      [{ outcome: "ok", released_ms: 1001 }],
+    );
+    assert.equal(
+      (await rows(movingQuery, [shortId, identity(1), shotId, 1200, 1200]))[0]
+        .outcome,
+      "duplicate",
+    );
+    assert.equal(
+      (
+        await rows(
+          "select rally.save_clutch_play($1,$2,0,$3::jsonb,1,$4,$5,5) as outcome",
+          [
+            shortId,
+            identity(1),
+            JSON.stringify(watch.slice(0, 1)),
+            opens,
+            closes,
+          ],
+        )
+      )[0].outcome,
+      "ok",
+    );
+    assert.deepEqual(
+      await rows(
+        "select correct_prefix, expected_length from rally.clutch_submissions where participant_id=$1",
+        [shortPlayer],
+      ),
+      [{ correct_prefix: 1, expected_length: 5 }],
     );
     const takes = await create(
       "FALLBK",

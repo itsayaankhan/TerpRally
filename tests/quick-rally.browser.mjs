@@ -1,3 +1,4 @@
+import { movingHoopAt } from "../src/competition/bucket-blitz.ts";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
@@ -130,16 +131,17 @@ async function page(path, mobile = false, android = false) {
     );
     await writeFile(file, Buffer.from(data, "base64"));
   };
-  evaluate.shoot = async (power, cancel = false) => {
+  evaluate.shoot = async (power, cancel = false, aim = () => 0) => {
     await send("Page.bringToFront", {}, sessionId);
     await evaluate(
       'document.querySelector(".court-interactive").scrollIntoView({block:"center"})',
     );
-    const [x, y, pixels] = await evaluate(`(() => {
+    const [x, y, pixels, width] = await evaluate(`(() => {
       const rect = document.querySelector(".court-interactive").getBoundingClientRect();
-      return [Math.round(rect.left + rect.width * 0.5), Math.round(rect.top + rect.height * 0.87), rect.height * 0.42];
+      return [Math.round(rect.left + rect.width * 0.5), Math.round(rect.top + rect.height * 0.87), rect.height * 0.42, rect.width];
     })()`);
     const endY = Math.round(y - pixels * power);
+    const endX = Math.round(x + aim() * width);
     if (mobile) {
       await send(
         "Input.dispatchTouchEvent",
@@ -151,7 +153,12 @@ async function page(path, mobile = false, android = false) {
           "Input.dispatchTouchEvent",
           {
             type: "touchMove",
-            touchPoints: [{ x, y: Math.round(y + ((endY - y) * part) / 3) }],
+            touchPoints: [
+              {
+                x: Math.round(x + ((endX - x) * part) / 3),
+                y: Math.round(y + ((endY - y) * part) / 3),
+              },
+            ],
           },
           sessionId,
         );
@@ -176,14 +183,14 @@ async function page(path, mobile = false, android = false) {
       );
       await send(
         "Input.dispatchMouseEvent",
-        { type: "mouseMoved", x, y: endY, button: "left", buttons: 1 },
+        { type: "mouseMoved", x: endX, y: endY, button: "left", buttons: 1 },
         sessionId,
       );
       await send(
         "Input.dispatchMouseEvent",
         {
           type: "mouseReleased",
-          x,
+          x: endX,
           y: endY,
           button: "left",
           buttons: 0,
@@ -303,11 +310,33 @@ try {
       true,
     );
   }
+  const snapshot = await (await fetch(origin + root + "?view=board")).json();
+  const startMs = Date.parse(snapshot.stageStartsAt);
+  const duration = Date.parse(snapshot.stageEndsAt) - startMs;
+  const hoop = snapshot.bucket.continuousHoop;
+  const expectedX = () =>
+    (movingHoopAt(
+      hoop,
+      Date.now() - startMs + (hoop.motion?.flightMs ?? 0) + 45,
+      duration,
+    ).x -
+      0.5) /
+    1.6;
+  const positionBefore = await phone(
+    'document.querySelector("[data-hoop-net]").getAttribute("transform")',
+  );
+  await delay(120);
+  assert.notEqual(
+    await phone(
+      'document.querySelector("[data-hoop-net]").getAttribute("transform")',
+    ),
+    positionBefore,
+  );
   await phone.shoot(0.71, true);
   assert.ok(await phone(text("0 baskets")));
-  await phone.shoot(0.71);
+  await phone.shoot(0.71, false, expectedX);
   const replenishedAt = Date.now();
-  await phone.shoot(0.71);
+  await phone.shoot(0.71, false, expectedX);
   const releaseIntervalMs = Date.now() - replenishedAt;
   assert.ok(
     await phone(
@@ -321,7 +350,7 @@ try {
   if (process.env.TERPRALLY_SCREENSHOTS)
     await phone.capture(process.env.TERPRALLY_SCREENSHOTS + "/bucket.png");
   await until(board, text("3 shots taken"));
-  await until(board, text("BUCKET BLITZ COMPLETE"), 30000);
+  await until(board, text("ROUND COMPLETE"), 30000);
   await android("location.reload()");
   await until(
     android,

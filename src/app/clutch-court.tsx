@@ -1,7 +1,11 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { positions, type PositionId } from "@/competition/clutch-time";
+import {
+  positions,
+  isMemoryInput,
+  type PositionId,
+} from "@/competition/clutch-time";
 import type { ClutchState } from "@/competition/contracts";
 
 const byId = new Map(positions.map((position) => [position.id, position]));
@@ -11,15 +15,35 @@ export function ClutchCourt({
   now,
   board,
   submit,
+  draftKey,
 }: {
   play: ClutchState;
   now: number;
   board: boolean;
+  draftKey?: string;
   submit?: (ordinal: number, positions: PositionId[]) => Promise<boolean>;
 }) {
   const id = useId();
-  const [chosen, setChosen] = useState<PositionId[]>([]);
-  const input = useRef<PositionId[]>([]);
+  const [chosen, setChosen] = useState<PositionId[]>(() => {
+    if (!draftKey || typeof window === "undefined") return [];
+    try {
+      const saved: unknown = JSON.parse(
+        sessionStorage.getItem(draftKey) ?? "null",
+      );
+      return isMemoryInput(saved, play.length) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const input = useRef(chosen);
+  function remember(sequence: PositionId[]) {
+    input.current = sequence;
+    setChosen(sequence);
+    if (draftKey)
+      try {
+        sessionStorage.setItem(draftKey, JSON.stringify(sequence));
+      } catch {}
+  }
   const [saving, setSaving] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const inFlight = useRef(false);
@@ -52,17 +76,18 @@ export function ClutchCourt({
     now < Date.parse(play.endsAt);
 
   async function lock(sequence: PositionId[]) {
-    if (
-      !submit ||
-      !canPlay ||
-      inFlight.current ||
-      sequence.length !== play.length
-    )
+    if (!submit || !canPlay || inFlight.current || sequence.length === 0)
       return;
     inFlight.current = true;
     setSaving(true);
     try {
-      if (await submit(play.ordinal, sequence)) setAccepted(true);
+      if (await submit(play.ordinal, sequence)) {
+        setAccepted(true);
+        if (draftKey)
+          try {
+            sessionStorage.removeItem(draftKey);
+          } catch {}
+      }
     } finally {
       inFlight.current = false;
       setSaving(false);
@@ -100,7 +125,7 @@ export function ClutchCourt({
             <span>
               {play.part === "watch"
                 ? `${play.length} passes`
-                : `${locked ? play.length : chosen.length}/${play.length} spots`}
+                : `${play.submittedCount ?? chosen.length}/${play.length} spots`}
             </span>
           )}
         </div>
@@ -234,8 +259,7 @@ export function ClutchCourt({
                   )
                     return;
                   const sequence = [...input.current, position.id];
-                  input.current = sequence;
-                  setChosen(sequence);
+                  remember(sequence);
                   if (sequence.length === play.length) void lock(sequence);
                 }}
               >
@@ -259,7 +283,9 @@ export function ClutchCourt({
                     ? "SAVED"
                     : play.part === "reproduce"
                       ? "EXECUTE"
-                      : "WATCH"}
+                      : play.part === "watch"
+                        ? "WATCH"
+                        : "GET READY"}
                 </strong>
               )}
               {saving ? "Saving play…" : caption}
@@ -269,19 +295,20 @@ export function ClutchCourt({
                 <button
                   type="button"
                   onClick={() => {
-                    input.current = input.current.slice(0, -1);
-                    setChosen(input.current);
+                    remember(input.current.slice(0, -1));
                   }}
                   disabled={saving || chosen.length === 0}
                 >
                   Undo
                 </button>
-                {chosen.length === play.length && !saving && (
+                {chosen.length > 0 && !saving && (
                   <button
                     type="button"
                     onClick={() => void lock(input.current)}
                   >
-                    Retry play
+                    {chosen.length === play.length
+                      ? "Retry play"
+                      : `Bank ${chosen.length} ${chosen.length === 1 ? "pass" : "passes"}`}
                   </button>
                 )}
               </div>

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
   ContinuousShotReceipt,
   ContinuousShotRequest,
@@ -37,6 +37,7 @@ export default function LobbyScreen({
   }>();
   const state = latest?.snapshot;
   const [connectionError, setConnectionError] = useState("");
+  const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [name, setName] = useState("");
@@ -108,6 +109,7 @@ export default function LobbyScreen({
               (cause instanceof RequestError && cause.status === 404))
           ) {
             finished = cause instanceof RequestError && cause.status === 404;
+            if (finished) setMissing(true);
             setPollPaused(true);
           }
           setConnectionError(
@@ -211,6 +213,22 @@ export default function LobbyScreen({
   const legacy = state?.format === "legacyTrivia" ? state : undefined;
   const arcade = state?.format === "arcade" ? state : undefined;
   const question = legacy?.question;
+  const bucketClock = useMemo(() => {
+    if (
+      !latest ||
+      latest.snapshot.format !== "arcade" ||
+      latest.snapshot.stage !== "bucketBlitz" ||
+      !latest.snapshot.stageStartsAt ||
+      !latest.snapshot.stageEndsAt
+    )
+      return undefined;
+    return {
+      startsAt: Date.parse(latest.snapshot.stageStartsAt),
+      endsAt: Date.parse(latest.snapshot.stageEndsAt),
+      serverAtReceipt: Date.parse(latest.snapshot.serverNow),
+      receivedAt: latest.receivedAt,
+    };
+  }, [latest]);
   const participant = state?.participant;
 
   async function shoot(shot: ShotRequest) {
@@ -302,16 +320,20 @@ export default function LobbyScreen({
     return false;
   }
 
-  if (cancelled) {
+  if (cancelled || missing) {
     return (
       <ArcadeShell
-        title="Session ended"
+        title={missing ? "Session not found" : "Session ended"}
         seconds={null}
         board={board}
         players={0}
       >
         <section className="arcade-transition">
-          <p>The operator ended this session.</p>
+          <p>
+            {missing
+              ? "Check the invitation code or ask the presenter for the current link."
+              : "The operator ended this session."}
+          </p>
           <Link href="/">Join another session</Link>
         </section>
       </ArcadeShell>
@@ -328,7 +350,9 @@ export default function LobbyScreen({
     arcade.clutch.ordinal + 1 < arcade.clutch.count;
   const expiredStage = arcade && (seconds === 0 || nextClutchPlay);
   if (pollPaused || expiredStage) {
-    const championship = arcade?.stage === "clutchTime" && !nextClutchPlay;
+    const championship =
+      arcade?.stage === "takesOutro" ||
+      (arcade?.stage === "clutchTime" && !nextClutchPlay && !arcade.fullRally);
     return (
       <ArcadeShell
         title={
@@ -460,6 +484,7 @@ export default function LobbyScreen({
           path={path}
           board={board}
           joined={Boolean(arcade.participant)}
+          nextGame={arcade.nextGame}
         />
       </ArcadeShell>
     );
@@ -474,7 +499,7 @@ export default function LobbyScreen({
         players={arcade.participantCount}
       >
         {board ? (
-          <BucketBoard activity={arcade.bucket} />
+          <BucketBoard activity={arcade.bucket} clock={bucketClock} />
         ) : arcade.participant && arcade.bucket.continuousHoop ? (
           <ContinuousBucketCourt
             player={arcade.participant}
@@ -486,6 +511,7 @@ export default function LobbyScreen({
                   Date.parse(arcade.serverNow)
                 : 0
             }
+            clock={bucketClock}
             submit={submitShot}
           />
         ) : arcade.participant ? (
@@ -527,18 +553,18 @@ export default function LobbyScreen({
           <span className="arcade-transition-ball" aria-hidden="true">
             ◆
           </span>
-          <p className="show-kicker">BUZZER · BUCKET BLITZ COMPLETE</p>
-          {arcade.participant && (
-            <p>
-              Final score · {arcade.participant.baskets}{" "}
-              {arcade.participant.baskets === 1 ? "basket" : "baskets"}
-            </p>
-          )}
-          <h2>Clutch Time</h2>
+          <p className="show-kicker">BUZZER · ROUND COMPLETE</p>
+          <h2>
+            {arcade.nextGame === "terpTakes" ? "Terp Takes" : "Clutch Time"}
+          </h2>
           <strong className="show-count" key={seconds}>
             {seconds || "GO"}
           </strong>
-          <p>Watch the play. Remember the passes. Recreate the sequence.</p>
+          <p>
+            {arcade.nextGame === "terpTakes"
+              ? "Write your best take. Then vote for the funniest."
+              : "Watch the play. Remember the passes. Recreate the sequence."}
+          </p>
         </section>
       </ArcadeShell>
     );
@@ -570,6 +596,11 @@ export default function LobbyScreen({
       >
         <ClutchCourt
           key={arcade.clutch.ordinal}
+          draftKey={
+            board
+              ? undefined
+              : `terprally.memory.${code}.${arcade.clutch.ordinal}`
+          }
           play={arcade.clutch}
           now={serverTime}
           board={board}
@@ -585,7 +616,13 @@ export default function LobbyScreen({
   }
 
   return (
-    <main className={board ? "shell board" : "shell"}>
+    <main
+      className={
+        board
+          ? `shell board${stage === "lobby" ? " stadium-lobby" : ""}`
+          : "shell rally-lobby"
+      }
+    >
       <Brand />
       {board && stage === "lobby" && (
         <button
@@ -662,7 +699,10 @@ export default function LobbyScreen({
         {state && stage === "lobby" && (
           <>
             <p>
-              Join code <strong className="gold">{state.session.code}</strong>
+              Join code{" "}
+              <strong className="gold stadium-code">
+                {state.session.code}
+              </strong>
             </p>
             {board && joinUrl && (
               <div className="share">

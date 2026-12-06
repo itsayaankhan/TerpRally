@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: TerpRally Sessions API
-  version: 0.8.0
+  version: 0.9.0
 servers:
   - url: http://localhost:3000
 paths:
@@ -158,6 +158,13 @@ paths:
                 - required: [attemptId]
               properties:
                 shotId: { type: string, format: uuid }
+                releasedAtMs:
+                  {
+                    type: integer,
+                    format: int64,
+                    minimum: 0,
+                    description: Estimated server epoch at release. Required by moving-hoop rounds.,
+                  }
                 attemptId: { type: string, pattern: "^[a-f0-9]{64}$" }
                 ordinal:
                   {
@@ -200,7 +207,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Code" }]
     post:
       operationId: lockClutchPlay
-      description: Submits one sequence during its reproduction window. The server computes the correct prefix. An identical retry returns the current snapshot even after the deadline. A different sequence for a consumed play or a new out-of-window submission returns 409.
+      description: Submits one sequence during its reproduction window. The server computes the correct prefix. A shorter accepted play earns prefix credit and cannot earn a perfect play. An identical retry returns the current snapshot even after the deadline. A different sequence for a consumed play or a new out-of-window submission returns 409.
       security: [{ participant: [] }]
       requestBody:
         required: true
@@ -213,7 +220,7 @@ paths:
                 ordinal: { type: integer, minimum: 0, maximum: 2 }
                 positions:
                   type: array
-                  minItems: 3
+                  minItems: 1
                   maxItems: 9
                   items: { $ref: "#/components/schemas/CourtPosition" }
       responses:
@@ -357,6 +364,11 @@ components:
       required: [shotId, made, precision, baskets, shots]
       properties:
         shotId: { type: string, format: uuid }
+        hoopX:
+          {
+            type: number,
+            description: Authoritative moving rim center at descending ball crossing.,
+          }
         made: { type: boolean }
         precision: { type: integer, minimum: 0, maximum: 1000 }
         baskets: { type: integer, minimum: 0 }
@@ -463,9 +475,11 @@ components:
                 transition,
                 clutchTime,
                 results,
+                reveal,
               ],
           }
         stageEndsAt: { type: string, format: date-time, nullable: true }
+        nextGame: { type: string, enum: [clutchTime, terpTakes, championship] }
         roundIndex: { type: integer, nullable: true }
         stageStartsAt: { type: string, format: date-time, nullable: true }
         clutchTotalPositions: { type: integer, nullable: true }
@@ -495,6 +509,7 @@ components:
             endsAt: { type: string, format: date-time }
             completed: { type: integer }
             locked: { type: boolean }
+            submittedCount: { type: integer, minimum: 1, maximum: 9 }
             shownSequence:
               description: Returned only to joined players during the current play's presentation window.
               type: array

@@ -44,3 +44,41 @@ test("equal scores share their place and no positions are fabricated", () => {
   );
   assert.deepEqual(placements([]), []);
 });
+
+test("new Full Rally moves from Clutch Time through Terp Takes and settles at 226 seconds after Start", async () => {
+  const { gamePhase } = await import("../src/competition/timeline.ts");
+  const { rallyPlan } = await import("../src/competition/game-plan.ts");
+  const plan = rallyPlan("standard", () => 0, "Prompt");
+  assert.deepEqual(
+    plan.map(({ game }) => game),
+    [
+      "bucketBlitz",
+      "transition",
+      "clutchTime",
+      "transition",
+      "takesIntro",
+      "takesSubmit",
+      "takesVote",
+      "takesOutro",
+    ],
+  );
+  assert.equal(
+    plan.reduce((sum, phase) => sum + phase.seconds, 0),
+    221,
+  );
+
+  for (const [at, stage] of [
+    [4999, "lobby"],
+    [5000, "bucketBlitz"],
+    [65000, "transition"],
+    [68000, "clutchTime"],
+    [115999, "clutchTime"],
+    [116000, "transition"],
+    [118000, "takesIntro"],
+    [123000, "takesSubmit"],
+    [168000, "takesVote"],
+    [223000, "takesOutro"],
+    [226000, "results"],
+  ])
+    assert.equal(gamePhase(5000, at, plan).stage, stage);
+});

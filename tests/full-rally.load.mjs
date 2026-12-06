@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
+import { movingHoopAt } from "../src/competition/bucket-blitz.ts";
 import { positions } from "../src/competition/clutch-time.ts";
 
 const base = process.env.TERPRALLY_TEST_URL ?? "http://localhost:3000";
@@ -79,24 +80,72 @@ async function run(count) {
     await wait(Math.max(0, opening + 450 + 4400 * burst - Date.now()));
     await Promise.all(
       players.flatMap((cookie, index) =>
-        [0, 1].map(() =>
-          act(
+        [0, 1].map(() => {
+          const releasedAtMs = Date.now();
+          const target = movingHoopAt(
+            hoop,
+            releasedAtMs - opening + (hoop.motion?.flightMs ?? 0),
+            Date.parse(bucket.stageEndsAt) - opening,
+          );
+          const dx = index === 0 ? (target.x - 0.5) / 0.8 : 0;
+          const dy = index === 0 ? (target.depth - 0.05) / 1.375 : 0.2;
+          const power = Math.hypot(dx, dy);
+          return act(
             "shot",
             cookie,
             {
               shotId: randomUUID(),
-              directionX: 0,
-              directionY: 1,
-              power: index === 0 ? (hoop.depth - 0.05) / 1.375 : 0.2,
+              releasedAtMs,
+              directionX: dx / power,
+              directionY: dy / power,
+              power,
             },
             200,
             "shots",
-          ),
-        ),
+          );
+        }),
       ),
     );
   }
   assert.equal((await get()).bucket.completedAttempts, bursts * 2 * count);
+  for (const [ordinal, length] of [5, 7, 9].entries()) {
+    const watch = await query(
+      (state) =>
+        state.clutch?.part === "watch" && state.clutch.ordinal === ordinal,
+      players[0],
+      20_000,
+    );
+    const sequence = watch.clutch.shownSequence;
+    assert.equal(sequence.length, length);
+    await act("play", players[0], { ordinal, positions: sequence }, 409);
+    const execute = await query(
+      (state) =>
+        state.clutch?.part === "reproduce" && state.clutch.ordinal === ordinal,
+      players[0],
+      12_000,
+    );
+    assert.equal(execute.clutch.shownSequence, null);
+    await Promise.all(
+      players.map((cookie, index) =>
+        act(
+          "play",
+          cookie,
+          {
+            ordinal,
+            positions:
+              index === 0
+                ? sequence
+                : [
+                    positions.find((point) => point.id !== sequence[0]).id,
+                    ...sequence.slice(1),
+                  ],
+          },
+          200,
+          "plays",
+        ),
+      ),
+    );
+  }
   const live = await query((state) => state.stage === "takesSubmit");
   await act("take", players[0], { text: " " }, 400);
   await act("take", players[0], { text: "a".repeat(121) }, 400);
@@ -127,7 +176,7 @@ async function run(count) {
       query((state) => state.stage === "takesVote", cookie),
     ),
   );
-  const perVoter = count === 3 ? 1 : count === 4 ? 3 : 5;
+  const perVoter = count < 3 ? 0 : count === 3 ? 1 : count === 4 ? 3 : 5;
   assert.equal(assigned[0].takes.assigned, count * perVoter);
   const exposures = Array(count).fill(0);
   await Promise.all(
@@ -165,48 +214,23 @@ async function run(count) {
   assert.equal(voting.takes.votes, perVoter * count);
   assert.equal(voting.takes.matchup, null);
   assert.ok(!JSON.stringify(voting).includes(responses[0]));
-  await wait(Math.max(0, Date.parse(voting.stageEndsAt) - Date.now() + 8300));
-  let memoryDeadline;
-  for (const [ordinal, length] of [5, 7, 9].entries()) {
-    const watch = await query(
+  await wait(Math.max(0, Date.parse(voting.stageEndsAt) - Date.now() + 3150));
+  const finalizeStart = performance.now();
+  const preparation = await Promise.all([...players, undefined].map(get));
+  const finalizationMs = Math.round(performance.now() - finalizeStart);
+  const reveal = preparation[0];
+  assert.ok(
+    preparation.every(
       (state) =>
-        state.clutch?.part === "watch" && state.clutch.ordinal === ordinal,
-      players[0],
-      20_000,
-    );
-    const sequence = watch.clutch.shownSequence;
-    assert.equal(sequence.length, length);
-    memoryDeadline = Date.parse(watch.stageEndsAt);
-    await act("play", players[0], { ordinal, positions: sequence }, 409);
-    const execute = await query(
-      (state) =>
-        state.clutch?.part === "reproduce" && state.clutch.ordinal === ordinal,
-      players[0],
-      12_000,
-    );
-    assert.equal(execute.clutch.shownSequence, null);
-    await Promise.all(
-      players.map((cookie, index) =>
-        act(
-          "play",
-          cookie,
-          {
-            ordinal,
-            positions:
-              index === 0
-                ? sequence
-                : [
-                    positions.find((point) => point.id !== sequence[0]).id,
-                    ...sequence.slice(1),
-                  ],
-          },
-          200,
-          "plays",
-        ),
-      ),
-    );
-  }
-  await wait(Math.max(0, memoryDeadline - Date.now() + 150));
+        state.stage === "reveal" &&
+        state.results === null &&
+        state.championship.winner === null &&
+        state.championship.rewardReference === null,
+    ),
+  );
+  await wait(
+    Math.max(0, Date.parse(reveal.championship.revealAt) - Date.now() + 125),
+  );
   const requestsStart = performance.now();
   const results = await Promise.all(
     players.map((cookie) =>
@@ -220,7 +244,7 @@ async function run(count) {
     results.every(
       (result) =>
         result.championship.winner === "Player 1" &&
-        result.championship.creativeScored &&
+        result.championship.creativeScored === count >= 3 &&
         result.results[0].clutch.correctPositions === 21,
     ),
   );
@@ -230,14 +254,15 @@ async function run(count) {
       .slice(1)
       .every((result) => result.championship.rewardReference === null),
   );
-  assert.ok(
-    results[0].results.every(
-      (row) =>
-        row.rank &&
-        row.creativePerformance >= 0 &&
-        row.creativePerformance <= 1,
-    ),
-  );
+  if (count >= 3)
+    assert.ok(
+      results[0].results.every(
+        (row) =>
+          row.rank &&
+          row.creativePerformance >= 0 &&
+          row.creativePerformance <= 1,
+      ),
+    );
   const stadium = await get();
   assert.equal(stadium.championship.rewardReference, null);
   await act("distribute", players[0], {}, 401);
@@ -253,6 +278,7 @@ async function run(count) {
   const metrics = Object.fromEntries(
     Object.entries(times).map(([key, raw]) => {
       const ordered = raw.sort((a, b) => a - b);
+      if (!ordered.length) return [key, null];
       return [
         key,
         {
@@ -273,6 +299,7 @@ async function run(count) {
       votes: voting.takes.votes,
       exposures: [Math.min(...exposures), Math.max(...exposures)],
       completedExposures: exposures.reduce((a, b) => a + b, 0),
+      finalizationMs,
       finalizationBurstMs,
       revealMs: Date.parse(stadium.championship.revealAt) - started,
       unexpected: 0,
@@ -285,6 +312,10 @@ const counts = (
   process.argv.slice(2).length ? process.argv.slice(2) : [3, 4, 30]
 ).map(Number);
 assert.ok(
-  counts.every((count) => Number.isInteger(count) && count >= 3 && count <= 60),
+  counts.every((count) => Number.isInteger(count) && count >= 1 && count <= 60),
 );
-await Promise.all(counts.map(run));
+if (process.env.TERPRALLY_SEQUENTIAL) {
+  for (const count of counts) await run(count);
+} else {
+  await Promise.all(counts.map(run));
+}

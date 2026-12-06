@@ -3,7 +3,7 @@ import {
   clutchPhase,
   clutchWindow,
   correctPrefix,
-  isReproduction,
+  isMemoryInput,
   isClutchRound,
   type ClutchRound,
 } from "@/competition/clutch-time";
@@ -35,12 +35,13 @@ export async function clutchSnapshot(
   const [activity] = await db.query<{
     completed: number;
     joined: boolean;
-    locked: boolean;
+    submitted: number | null;
   }>(
     `select (select count(*)::int from rally.clutch_submissions where session_id = $1) as completed,
       exists(select 1 from rally.session_participants where session_id = $1 and identity_hash = $2) as joined,
-      exists(select 1 from rally.clutch_submissions c join rally.session_participants p on p.id = c.participant_id
-        where c.session_id = $1 and c.ordinal = $3 and p.identity_hash = $2) as locked`,
+      (select jsonb_array_length(c.positions) from rally.clutch_submissions c
+        join rally.session_participants p on p.id = c.participant_id
+        where c.session_id = $1 and c.ordinal = $3 and p.identity_hash = $2) as submitted`,
     [sessionId, token ? digest(token) : "", phase.ordinal],
   );
   const sequence = round.sequences[phase.ordinal];
@@ -53,7 +54,10 @@ export async function clutchSnapshot(
     cueMs: round.cueMs,
     endsAt: new Date(phase.endsAt).toISOString(),
     completed: activity.completed,
-    locked: activity.locked,
+    locked: activity.submitted !== null,
+    ...(activity.submitted === null
+      ? {}
+      : { submittedCount: activity.submitted }),
     shownSequence: phase.part === "watch" && activity.joined ? sequence : null,
   };
 }
@@ -79,10 +83,10 @@ export async function saveClutchPlay(
   if (!clutch) return "missing";
   const expected = clutch.round.sequences[ordinal];
   const window = clutchWindow(clutch.round, clutch.start, ordinal);
-  if (!window || !expected || !isReproduction(values, expected.length))
+  if (!window || !expected || !isMemoryInput(values, expected.length))
     return "invalid";
   const [saved] = await db.query<{ outcome: string }>(
-    "select rally.save_clutch_play($1, $2, $3, $4::jsonb, $5, $6, $7) as outcome",
+    "select rally.save_clutch_play($1, $2, $3, $4::jsonb, $5, $6, $7, $8) as outcome",
     [
       session.id,
       digest(token),
@@ -91,6 +95,7 @@ export async function saveClutchPlay(
       correctPrefix(expected, values),
       new Date(window.reproduceAt).toISOString(),
       new Date(window.endsAt).toISOString(),
+      expected.length,
     ],
   );
   return saved.outcome;

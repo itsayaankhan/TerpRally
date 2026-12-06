@@ -17,10 +17,10 @@ import {
 } from "./bucket";
 import { isShotInput } from "@/competition/bucket-blitz";
 import { saveClutchPlay } from "./clutch";
-import { clutchRound, isReproduction } from "@/competition/clutch-time";
-import { continuousBucketRound, type GamePlan } from "@/competition/game-plan";
+import { isMemoryInput } from "@/competition/clutch-time";
+import { rallyPlan } from "@/competition/game-plan";
 
-import { prompts, takesRounds } from "@/competition/terp-takes";
+import { prompts } from "@/competition/terp-takes";
 import { moderateText, safeDisplayName } from "./moderation";
 import { mutateTake } from "./takes";
 import { SessionStateError, sqlState } from "./session-errors";
@@ -166,18 +166,29 @@ function unavailable(error: unknown, action: string, code?: string) {
   const requestId = randomUUID();
   const context = error instanceof SessionStateError ? error : undefined;
   const cause = context?.cause ?? error;
-  console.error("TerpRally session unavailable", {
-    requestId,
-    action,
-    code,
-    sessionId: context?.sessionId,
-    phase: context?.phase,
-    step: context?.step,
-    errorType: cause instanceof Error ? cause.name : typeof cause,
-    sqlState: sqlState(cause),
-    frames:
-      cause instanceof Error ? cause.stack?.split("\n").slice(1, 5) : undefined,
-  });
+  console.error(
+    JSON.stringify({
+      event: "TerpRally session unavailable",
+      requestId,
+      action,
+      code,
+      sessionId: context?.sessionId,
+      phase: context?.phase,
+      step: context?.step,
+      errorType: cause instanceof Error ? cause.name : typeof cause,
+      sqlState: sqlState(cause),
+      missingColumn:
+        sqlState(cause) === "42703" && cause instanceof Error
+          ? /^column "?(\w+(?:\.\w+)?)"? does not exist$/.exec(
+              cause.message,
+            )?.[1]
+          : undefined,
+      frames:
+        cause instanceof Error
+          ? cause.stack?.split("\n").slice(1, 5)
+          : undefined,
+    }),
+  );
   const response = fail("The session is temporarily unavailable.", 503);
   response.headers.set("X-Request-ID", requestId);
   return response;
@@ -219,14 +230,7 @@ export async function createSession(request: NextRequest) {
     if (!title)
       return fail("Enter an event title with 2–80 visible characters.", 400);
 
-    const plan: GamePlan = [
-      continuousBucketRound(mode),
-      ...(mode === "standard"
-        ? takesRounds(prompts[randomInt(prompts.length)])
-        : []),
-      { game: "transition", seconds: mode === "accelerated" ? 4 : 5 },
-      clutchRound(mode === "standard", randomInt, mode === "accelerated"),
-    ];
+    const plan = rallyPlan(mode, randomInt, prompts[randomInt(prompts.length)]);
     const db = await database();
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const code = Array.from(
@@ -438,11 +442,19 @@ export async function handleSession(
             input.shotId,
           ) ||
           "attemptId" in input ||
+          (input.releasedAtMs !== undefined &&
+            (typeof input.releasedAtMs !== "number" ||
+              !Number.isSafeInteger(input.releasedAtMs) ||
+              input.releasedAtMs < 0)) ||
           !isShotInput(input)
         )
           return fail("Send a valid shooting gesture and shot ID.", 400);
         const result = await saveContinuousShot(code, token, {
           shotId: input.shotId,
+          releasedAtMs:
+            typeof input.releasedAtMs === "number"
+              ? input.releasedAtMs
+              : undefined,
           directionX: input.directionX,
           directionY: input.directionY,
           power: input.power,
@@ -513,7 +525,7 @@ export async function handleSession(
         !Number.isInteger(input.ordinal) ||
         input.ordinal < 0 ||
         input.ordinal >= 3 ||
-        !isReproduction(input.positions)
+        !isMemoryInput(input.positions)
       ) {
         return fail("Send a valid Clutch Time play.", 400);
       }
@@ -531,7 +543,7 @@ export async function handleSession(
         case "not_joined":
           return fail("Join the session before submitting.", 403);
         case "invalid":
-          return fail("Use the required number of court positions.", 400);
+          return fail("Enter a valid set of court positions.", 400);
         default:
           throw new Error("Unexpected Clutch Time submission outcome.");
       }

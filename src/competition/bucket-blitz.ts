@@ -5,6 +5,12 @@ export interface Hoop {
   /** Omitted on preserved Stage 1 sessions. */
   depth?: number;
   ballClearance?: true;
+  motion?: {
+    travel: number;
+    frequency: number;
+    acceleration: number;
+    flightMs: number;
+  };
 }
 
 export interface ShotInput {
@@ -20,6 +26,32 @@ export const rimStroke = 5;
 export const ballStart = { x: 0.5, y: 0.87 };
 const gravity = 2;
 const floor = 0.94;
+
+export function movingHoopAt(
+  hoop: Hoop,
+  elapsedMs: number,
+  durationMs: number,
+): Hoop {
+  if (!hoop.motion) return hoop;
+  const t = Math.max(0, Math.min(elapsedMs, durationMs)) / 1000;
+  const duration = durationMs / 1000;
+  const { travel, frequency, acceleration } = hoop.motion;
+  const phase =
+    2 * Math.PI * (frequency * t + (acceleration * t * t) / (2 * duration));
+  const ramp = Math.min(1, t / 2);
+  return { ...hoop, x: hoop.x + travel * ramp * Math.sin(phase) };
+}
+
+export function resolveReleaseTime(
+  requested: number,
+  received: number,
+  starts: number,
+) {
+  return Math.max(
+    starts,
+    Math.min(received, Math.max(received - 200, requested)),
+  );
+}
 
 export function isShotInput(
   value: Record<string, unknown>,

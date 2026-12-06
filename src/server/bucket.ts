@@ -1,5 +1,9 @@
 import "server-only";
-import { evaluateShot } from "@/competition/bucket-blitz";
+import {
+  evaluateShot,
+  movingHoopAt,
+  resolveReleaseTime,
+} from "@/competition/bucket-blitz";
 import type {
   ArcadeSessionState,
   ContinuousShotRequest,
@@ -84,6 +88,15 @@ async function buildSnapshot(
       (total, sequence) => total + sequence.length,
       0,
     ) ?? null;
+  const following =
+    phase.roundIndex === null ? undefined : plan[phase.roundIndex + 1]?.game;
+  const nextGame =
+    following === "clutchTime" ||
+    (following === "transition" && phase.stage.startsWith("takes"))
+      ? "clutchTime"
+      : following === "takesIntro"
+        ? "terpTakes"
+        : "championship";
   const creative = takesPlan(plan, session.starts_at?.getTime() ?? 0);
   const takes =
     creative && phase.stage.startsWith("takes")
@@ -98,6 +111,18 @@ async function buildSnapshot(
       : undefined;
   let creativeScored = session.creative_scored;
   const finished = phase.stage === "results";
+  const round = plan[0];
+  const continuous = round.scoring === "continuous";
+  const championship = continuous || round.scoring === "championship";
+  const revealAt =
+    championship && session.starts_at
+      ? session.starts_at.getTime() +
+        plan.reduce((seconds, stage) => seconds + stage.seconds, 0) * 1000 +
+        4000
+      : null;
+  const revealing =
+    finished && revealAt !== null && session.server_now.getTime() < revealAt;
+
   if (finished && !session.finalized_at) {
     try {
       const [result] = await db.query<{ ok: boolean }>(
@@ -157,9 +182,6 @@ async function buildSnapshot(
         [session.id, digest(token)],
       )
     : [];
-  const round = plan[0];
-  const continuous = round.scoring === "continuous";
-  const championship = continuous || round.scoring === "championship";
   const slot =
     phase.stage === "bucketBlitz" && session.starts_at
       ? shotSlot(
@@ -176,23 +198,24 @@ async function buildSnapshot(
     (!slot || (player.ordinal ?? -1) < slot.ordinal)
       ? bucketHoop(round, nextOrdinal)
       : undefined;
-  const results = finished
-    ? await db.query<{
-        displayName: string;
-        baskets: number;
-        completedAttempts: number;
-        precisionTotal: number;
-        yours: boolean;
-        correctPositions: number;
-        perfectSequences: number;
-        attemptedSequences: number;
-        rank: number | null;
-        performance: number | null;
-        rewardReference: string | null;
-        distributedAt: Date | null;
-        creativePerformance: number | null;
-      }>(
-        `select p.display_name as "displayName", score.points as baskets,
+  const results =
+    finished && !revealing
+      ? await db.query<{
+          displayName: string;
+          baskets: number;
+          completedAttempts: number;
+          precisionTotal: number;
+          yours: boolean;
+          correctPositions: number;
+          perfectSequences: number;
+          attemptedSequences: number;
+          rank: number | null;
+          performance: number | null;
+          rewardReference: string | null;
+          distributedAt: Date | null;
+          creativePerformance: number | null;
+        }>(
+          `select p.display_name as "displayName", score.points as baskets,
        count(s.ordinal)::int as "completedAttempts", coalesce(sum(s.precision), 0)::int as "precisionTotal",
        p.identity_hash = $2 as yours,
        memory.correct as "correctPositions", memory.perfect as "perfectSequences",
@@ -207,21 +230,21 @@ async function buildSnapshot(
        left join rally.championship_results championship on championship.session_id = p.session_id and championship.participant_id = p.id
        cross join lateral (
          select coalesce(sum(c.correct_prefix), 0)::int as correct,
-           (count(*) filter (where c.correct_prefix = jsonb_array_length(c.positions)))::int as perfect,
+           (count(*) filter (where c.correct_prefix = coalesce(c.expected_length, jsonb_array_length(c.positions))))::int as perfect,
            count(*)::int as attempted
          from rally.clutch_submissions c where c.participant_id = p.id
        ) memory
        where score.session_id = $1
        group by p.id, score.points, championship.session_id, championship.participant_id, memory.correct, memory.perfect, memory.attempted
        order by championship.rank nulls last, case when $3::boolean then 0 else score.points end desc, p.display_name, p.id`,
-        [
-          session.id,
-          token ? digest(token) : "",
-          Boolean(memory && round.scoring !== "timed"),
-          operator,
-        ],
-      )
-    : null;
+          [
+            session.id,
+            token ? digest(token) : "",
+            Boolean(memory && round.scoring !== "timed"),
+            operator,
+          ],
+        )
+      : null;
   const winner = results?.find((row) => row.rank === 1);
   const own = results?.find((row) => row.yours);
   if (creativeScored && own && own.creativePerformance === null && token) {
@@ -243,11 +266,12 @@ async function buildSnapshot(
       id: session.id,
       code,
       title: session.event_title ?? "Maryland Halftime",
-      status: finished
-        ? "completed"
-        : phase.stage === "lobby"
-          ? "lobby"
-          : "live",
+      status:
+        finished && !revealing
+          ? "completed"
+          : phase.stage === "lobby"
+            ? "lobby"
+            : "live",
       event: {
         opponent: session.opponent,
         tipoffAt: session.tipoff_at.toISOString(),
@@ -259,6 +283,15 @@ async function buildSnapshot(
       },
     },
     ...phase,
+    ...(revealing
+      ? {
+          stage: "reveal" as const,
+          stageEndsAt: new Date(revealAt).toISOString(),
+        }
+      : {}),
+    ...(phase.stage === "transition" || phase.stage === "takesOutro"
+      ? { nextGame }
+      : {}),
     serverNow: session.server_now.toISOString(),
     participantCount: activity.participants,
     participant:
@@ -301,15 +334,10 @@ async function buildSnapshot(
             baskets: activity.baskets,
           },
     clutch,
-    ...(finished && session.starts_at && championship
+    ...(finished && revealAt !== null
       ? {
           championship: {
-            revealAt: new Date(
-              session.starts_at.getTime() +
-                plan.reduce((seconds, stage) => seconds + stage.seconds, 0) *
-                  1000 +
-                4000,
-            ).toISOString(),
+            revealAt: new Date(revealAt).toISOString(),
             winner: winner ? safeDisplayName(winner.displayName) : null,
             ...(creative ? { creativeScored: Boolean(creativeScored) } : {}),
             distributedAt: winner?.distributedAt?.toISOString() ?? null,
@@ -391,24 +419,85 @@ export async function saveBucketShot(
   return result.outcome;
 }
 
+type ShootingSession = {
+  id: string;
+  game_plan: GamePlan | null;
+  starts_at: Date | null;
+  server_now: Date;
+};
+
+const shootingSessions = new Map<
+  string,
+  {
+    expiresAt: number;
+    record: Promise<{ session?: ShootingSession; clockOffset: number }>;
+  }
+>();
+
+async function shootingSession(code: string, receivedAt: number) {
+  const cached = shootingSessions.get(code);
+  if (cached && receivedAt < cached.expiresAt) return cached.record;
+  if (shootingSessions.size >= 128) {
+    const oldest = shootingSessions.keys().next().value;
+    if (oldest !== undefined) shootingSessions.delete(oldest);
+  }
+  const record = (async () => {
+    const db = await database();
+    const [session] = await db.query<ShootingSession>(
+      "select id, game_plan, starts_at, clock_timestamp() as server_now from rally.sessions where join_code = $1",
+      [code],
+    );
+    return {
+      session,
+      clockOffset: session ? session.server_now.getTime() - Date.now() : 0,
+    };
+  })();
+  shootingSessions.set(code, { expiresAt: receivedAt + 5000, record });
+  try {
+    const result = await record;
+    if (
+      !result.session?.starts_at &&
+      shootingSessions.get(code)?.record === record
+    )
+      shootingSessions.delete(code);
+    return result;
+  } catch (error) {
+    if (shootingSessions.get(code)?.record === record)
+      shootingSessions.delete(code);
+    throw error;
+  }
+}
+
 export async function saveContinuousShot(
   code: string,
   token: string,
   shot: ContinuousShotRequest,
 ) {
-  const db = await database();
-  const [session] = await db.query<{ id: string; game_plan: GamePlan | null }>(
-    "select id, game_plan from rally.sessions where join_code = $1",
-    [code],
-  );
+  const receivedAt = Date.now();
+  const { session, clockOffset } = await shootingSession(code, receivedAt);
   if (!session) return "missing";
   const round = session.game_plan?.[0];
   const hoop = round?.scoring === "continuous" ? round.attempts[0] : null;
-  if (!hoop) return "invalid";
-  const { made, precision } = evaluateShot(shot, hoop);
-  const [receipt] = await db.query<
-    Omit<ContinuousShotReceipt, "shotId"> & { outcome: string }
-  >("select * from rally.save_continuous_shot($1,$2,$3,$4,$5,$6,$7,$8)", [
+  if (!hoop || !round) return "invalid";
+  const starts = session.starts_at?.getTime();
+  let target = hoop;
+  let release: number | undefined;
+  if (hoop.motion) {
+    if (starts === undefined) return "closed";
+    if (shot.releasedAtMs === undefined) return "invalid";
+    release = resolveReleaseTime(
+      shot.releasedAtMs,
+      receivedAt + clockOffset,
+      starts,
+    );
+    target = movingHoopAt(
+      hoop,
+      release - starts + hoop.motion.flightMs,
+      round.seconds * 1000,
+    );
+  }
+  const { made, precision } = evaluateShot(shot, target);
+  const parameters = [
     session.id,
     digest(token),
     shot.shotId,
@@ -417,7 +506,34 @@ export async function saveContinuousShot(
     shot.power,
     made,
     precision,
-  ]);
-  const { outcome, ...result } = receipt;
-  return outcome === "ok" ? { shotId: shot.shotId, ...result } : outcome;
+  ];
+  const db = await database();
+  const [receipt] = await db.query<
+    Omit<ContinuousShotReceipt, "shotId"> & {
+      outcome: string;
+      released_ms?: number;
+    }
+  >(
+    release === undefined
+      ? "select * from rally.save_continuous_shot($1,$2,$3,$4,$5,$6,$7,$8)"
+      : "select * from rally.save_moving_shot($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+    release === undefined
+      ? parameters
+      : [...parameters, shot.releasedAtMs, release],
+  );
+  const { outcome, released_ms, ...result } = receipt;
+  if (outcome !== "ok") return outcome;
+  const hoopX =
+    hoop.motion && starts !== undefined && released_ms !== undefined
+      ? movingHoopAt(
+          hoop,
+          released_ms - starts + hoop.motion.flightMs,
+          round.seconds * 1000,
+        ).x
+      : undefined;
+  return {
+    shotId: shot.shotId,
+    ...result,
+    ...(hoopX === undefined ? {} : { hoopX }),
+  };
 }

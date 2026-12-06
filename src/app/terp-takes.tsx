@@ -12,12 +12,14 @@ export function TerpTakes({
   path,
   board,
   joined,
+  nextGame,
 }: {
   takes: State;
   stage: ArcadeSessionState["stage"];
   path: string;
   board: boolean;
   joined: boolean;
+  nextGame?: ArcadeSessionState["nextGame"];
 }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,7 +45,7 @@ export function TerpTakes({
     }
   };
   return (
-    <section className="takes-stage">
+    <section className="takes-stage" data-takes-phase={stage}>
       <div className="show-stripe" aria-hidden="true" />
       {stage === "takesVote" ? (
         <>
@@ -62,6 +64,9 @@ export function TerpTakes({
             </div>
           ) : matchup ? (
             <div className="takes-match" key={matchup.id}>
+              <span className="takes-versus" aria-hidden="true">
+                VS
+              </span>
               {(["left", "right"] as const).map((side, index) => (
                 <button
                   key={side}
@@ -83,7 +88,7 @@ export function TerpTakes({
           ) : (
             <p>
               {joined
-                ? "No more matchups right now. Stay for Clutch Time."
+                ? "No more matchups right now."
                 : "Voting is open to registered players."}
             </p>
           )}
@@ -92,7 +97,11 @@ export function TerpTakes({
         <>
           <p className="show-kicker">VOTING CLOSED</p>
           <h2>Takes are locked</h2>
-          <p>Clutch Time is next.</p>
+          <p>
+            {nextGame === "clutchTime"
+              ? "Clutch Time is next."
+              : "The championship reveal is next."}
+          </p>
         </>
       ) : (
         <>
@@ -105,7 +114,9 @@ export function TerpTakes({
           ) : stage === "takesIntro" ? (
             <p>Write a short take, then vote for your favorites.</p>
           ) : saved || takes.submitted ? (
-            <p role="status">Take locked. Voting opens when the clock ends.</p>
+            <p role="status" className="takes-confirmed">
+              Take locked. Voting opens when the clock ends.
+            </p>
           ) : joined ? (
             <form
               onSubmit={(event) => {
@@ -133,6 +144,11 @@ export function TerpTakes({
             <p>Registration has closed.</p>
           )}
         </>
+      )}
+      {voted && stage === "takesVote" && !error && (
+        <p className="takes-confirmed" role="status">
+          Vote locked.
+        </p>
       )}
       {error && (
         <p role="alert" className="arcade-error">

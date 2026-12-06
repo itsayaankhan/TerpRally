@@ -16,6 +16,7 @@ import {
   rimStroke,
   evaluateShot,
   gestureShot,
+  movingHoopAt,
   projectCourt,
   rimHeight,
   shotPoint,
@@ -33,6 +34,21 @@ type Flight = ReturnType<typeof evaluateShot>;
 type ScreenPoint = ReturnType<typeof shotPoint>;
 type Point = typeof ballStart;
 type AirborneShot = { id: string; trajectory: Flight; launchedAt: number };
+
+const emptyShots: AirborneShot[] = [];
+
+type RoundClock = {
+  startsAt: number;
+  endsAt: number;
+  serverAtReceipt: number;
+  receivedAt: number;
+};
+
+function elapsedAt(clock: RoundClock, now: number) {
+  return (
+    clock.serverAtReceipt + Math.max(0, now - clock.receivedAt) - clock.startsAt
+  );
+}
 
 const rest: ScreenPoint = { ...ballStart, scale: 1, groundY: 0.958 };
 const centerHoop: Hoop = { x: 0.5, y: 0.42, depth: 0.78, radius: 0.085 };
@@ -62,8 +78,9 @@ function Court({
   turn = 0,
   preview,
   pulse = 0,
-  airborne = [],
+  airborne = emptyShots,
   onLanding,
+  clock,
   ...pointer
 }: {
   hoop: Hoop;
@@ -73,6 +90,7 @@ function Court({
   pulse?: number;
   airborne?: readonly AirborneShot[];
   onLanding?: (shot: AirborneShot) => void;
+  clock?: RoundClock;
   onPointerDown?: (event: PointerEvent<SVGSVGElement>) => void;
   onPointerMove?: (event: PointerEvent<SVGSVGElement>) => void;
   onPointerUp?: (event: PointerEvent<SVGSVGElement>) => void;
@@ -81,19 +99,34 @@ function Court({
 }) {
   const id = useId();
   const flightLayer = useRef<SVGGElement>(null);
+  const hoopBackboard = useRef<SVGGElement>(null);
+  const hoopNet = useRef<SVGGElement>(null);
   useEffect(() => {
     const layer = flightLayer.current;
-    if (!layer || !airborne.length || !onLanding) return;
+    if (!layer || (!airborne.length && !clock)) return;
     const nodes = Array.from(layer.children, (node) => ({
       shadow: node.children[0],
       ball: node.children[1],
     }));
     const finished = new Set<string>();
-    const speed = matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? 350
-      : 590;
+    const speed =
+      hoop.motion?.flightMs ??
+      (matchMedia("(prefers-reduced-motion: reduce)").matches ? 350 : 590);
     let frame = 0;
     function update(now: number) {
+      let moving = false;
+      if (clock && hoop.motion) {
+        const elapsed = elapsedAt(clock, now);
+        const position = movingHoopAt(
+          hoop,
+          elapsed,
+          clock.endsAt - clock.startsAt,
+        );
+        const transform = `translate(${(position.x - hoop.x) * W} 0)`;
+        hoopBackboard.current?.setAttribute("transform", transform);
+        hoopNet.current?.setAttribute("transform", transform);
+        moving = elapsed < clock.endsAt - clock.startsAt;
+      }
       for (const [index, shot] of airborne.entries()) {
         if (finished.has(shot.id)) continue;
         const elapsed = Math.max(0, (now - shot.launchedAt) / speed);
@@ -113,12 +146,12 @@ function Court({
           `translate(${point.x * W} ${point.y * H}) scale(${point.scale}) rotate(${elapsed * 360})`,
         );
       }
-      if (finished.size < airborne.length)
+      if (moving || finished.size < airborne.length)
         frame = requestAnimationFrame(update);
     }
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [airborne, onLanding]);
+  }, [airborne, clock, hoop, onLanding]);
   const rim =
     hoop.depth === undefined
       ? hoop
@@ -300,29 +333,31 @@ function Court({
           opacity=".42"
         />
       )}
-      <path
-        d={`M${x + 5} ${y - 34}v-103l${(200 - x) * 0.25} -40`}
-        stroke="#2c252d"
-        strokeWidth="13"
-        fill="none"
-      />
-      <rect
-        x={x - r - 19}
-        y={y - 78}
-        width={2 * r + 38}
-        height="64"
-        rx="5"
-        fill={`url(#${id}-glass)`}
-        stroke="#efe4ce"
-        strokeWidth="3"
-      />
-      <path
-        d={`M${x - r - 13} ${y - 71}h${2 * r + 26} M${x - 18} ${y - 20}v-27h36v27Z`}
-        stroke="#fff2d9"
-        strokeWidth="2"
-        opacity=".77"
-        fill="none"
-      />
+      <g ref={hoopBackboard}>
+        <path
+          d={`M${x + 5} ${y - 34}v-103l${(200 - x) * 0.25} -40`}
+          stroke="#2c252d"
+          strokeWidth="13"
+          fill="none"
+        />
+        <rect
+          x={x - r - 19}
+          y={y - 78}
+          width={2 * r + 38}
+          height="64"
+          rx="5"
+          fill={`url(#${id}-glass)`}
+          stroke="#efe4ce"
+          strokeWidth="3"
+        />
+        <path
+          d={`M${x - r - 13} ${y - 71}h${2 * r + 26} M${x - 18} ${y - 20}v-27h36v27Z`}
+          stroke="#fff2d9"
+          strokeWidth="2"
+          opacity=".77"
+          fill="none"
+        />
+      </g>
       {preview && (
         <path
           d={preview}
@@ -346,33 +381,35 @@ function Court({
           </g>
         ))}
       </g>
-      <g
-        key={pulse}
-        className={pulse ? "swish-rim" : undefined}
-        style={{ transformOrigin: `${x}px ${y}px` }}
-      >
-        <path
-          d={`M${x - r} ${y}l${r * 0.39} 39h${r * 1.22}l${r * 0.39} -39z M${x - r * 0.72} ${y + 9}l${r * 1.18} 28m${r * 0.27}-27l${-r * 1.16} 27 M${x - r * 0.8} ${y + 18}h${r * 1.6}m${-r * 1.46} 11h${r * 1.32}`}
-          fill="#f3ede922"
-          stroke="#fff7e6"
-          strokeOpacity=".88"
-          strokeWidth="1.6"
-        />
-        <ellipse
-          cx={x}
-          cy={y}
-          rx={r}
-          ry={rimDepth}
-          fill="#1b142555"
-          stroke="#ff9a38"
-          strokeWidth={rimStroke}
-        />
-        <path
-          d={`M${x - r} ${y}a${r} ${rimDepth} 0 0 0 ${2 * r} 0`}
-          stroke="#ffd279"
-          strokeWidth="2.4"
-          fill="none"
-        />
+      <g ref={hoopNet} data-hoop-net="">
+        <g
+          key={pulse}
+          className={pulse ? "swish-rim" : undefined}
+          style={{ transformOrigin: `${x}px ${y}px` }}
+        >
+          <path
+            d={`M${x - r} ${y}l${r * 0.39} 39h${r * 1.22}l${r * 0.39} -39z M${x - r * 0.72} ${y + 9}l${r * 1.18} 28m${r * 0.27}-27l${-r * 1.16} 27 M${x - r * 0.8} ${y + 18}h${r * 1.6}m${-r * 1.46} 11h${r * 1.32}`}
+            fill="#f3ede922"
+            stroke="#fff7e6"
+            strokeOpacity=".88"
+            strokeWidth="1.6"
+          />
+          <ellipse
+            cx={x}
+            cy={y}
+            rx={r}
+            ry={rimDepth}
+            fill="#1b142555"
+            stroke="#ff9a38"
+            strokeWidth={rimStroke}
+          />
+          <path
+            d={`M${x - r} ${y}a${r} ${rimDepth} 0 0 0 ${2 * r} 0`}
+            stroke="#ffd279"
+            strokeWidth="2.4"
+            fill="none"
+          />
+        </g>
       </g>
       {!deep && ball}
     </svg>
@@ -651,8 +688,6 @@ export function BucketCourt({
   );
 }
 
-const emptyShots: AirborneShot[] = [];
-
 function newShotId() {
   // getRandomValues also works when phones connect to a local HTTP rehearsal.
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -668,11 +703,13 @@ export function ContinuousBucketCourt({
   player,
   hoop,
   deadline,
+  clock,
   submit,
 }: {
   player: BucketPlayer;
   hoop: Hoop;
   deadline: number;
+  clock?: RoundClock;
   submit: (shot: ContinuousShotRequest) => Promise<ContinuousShotReceipt>;
 }) {
   const [airborne, setAirborne] = useState(emptyShots);
@@ -723,20 +760,49 @@ export function ContinuousBucketCourt({
       return;
     }
     const shotId = newShotId();
+    const launchedAt = performance.now();
+    const elapsed = clock ? elapsedAt(clock, launchedAt) : 0;
+    const releasedAtMs = clock
+      ? Math.round(clock.startsAt + elapsed)
+      : undefined;
+    const target =
+      clock && hoop.motion
+        ? movingHoopAt(
+            hoop,
+            elapsed + hoop.motion.flightMs,
+            clock.endsAt - clock.startsAt,
+          )
+        : hoop;
+    const trajectory = evaluateShot(gesture, target);
     setAirborne((current) => [
       ...current,
       {
         id: shotId,
-        trajectory: evaluateShot(gesture, hoop),
-        launchedAt: performance.now(),
+        trajectory,
+        launchedAt,
       },
     ]);
     inFlight.current++;
     setIssue("");
-    void submit({ ...gesture, shotId })
+    void submit({ ...gesture, shotId, releasedAtMs })
       .then((receipt) => {
-        if (active.current)
-          setAcknowledged((current) => Math.max(current, receipt.baskets));
+        if (!active.current) return;
+        setAcknowledged((current) => Math.max(current, receipt.baskets));
+        if (receipt.hoopX !== undefined) {
+          const reconciled = evaluateShot(gesture, {
+            ...hoop,
+            x: receipt.hoopX,
+          });
+          setAirborne((current) =>
+            current.map((entry) =>
+              entry.id === shotId
+                ? { ...entry, trajectory: reconciled }
+                : entry,
+            ),
+          );
+          if (receipt.made !== trajectory.made)
+            setFeedback(receipt.made ? "Basket confirmed" : "Miss confirmed");
+        }
       })
       .catch((error: unknown) => {
         if (active.current)
@@ -766,6 +832,7 @@ export function ContinuousBucketCourt({
         pulse={swishes}
         preview={preview}
         onLanding={onLanding}
+        clock={clock}
         onPointerDown={(event) => {
           if (
             held.current ||
@@ -801,7 +868,7 @@ export function ContinuousBucketCourt({
         onLostPointerCapture={clear}
       />
       <div className="shot-caption" aria-live="polite">
-        <span>Swipe up from the ball. Keep shooting until the buzzer.</span>
+        <span>Lead the rim. Keep shooting until the buzzer.</span>
         {feedback && (
           <strong
             className={feedback === "SWISH!" ? "shot-made" : "shot-missed"}
@@ -817,13 +884,19 @@ export function ContinuousBucketCourt({
 
 export function BucketBoard({
   activity,
+  clock,
 }: {
   activity: NonNullable<ArcadeSessionState["bucket"]>;
+  clock?: RoundClock;
 }) {
   return (
     <div className="bucket-board">
       <div className="board-arena">
-        <Court hoop={centerHoop} pulse={activity.baskets} />
+        <Court
+          hoop={activity.continuousHoop ?? centerHoop}
+          clock={clock}
+          pulse={activity.baskets}
+        />
         {activity.baskets > 0 && (
           <div
             key={activity.baskets}
