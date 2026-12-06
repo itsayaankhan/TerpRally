@@ -1,3 +1,4 @@
+import type { PositionId } from "./clutch-time.ts";
 import type { Hoop, ShotInput } from "./bucket-blitz.ts";
 
 export type Mode = "accelerated" | "standard";
@@ -96,6 +97,7 @@ export interface ApiError {
 
 export interface ShotRequest extends ShotInput {
   attemptId: string;
+  ordinal?: number;
 }
 
 export interface BucketShot {
@@ -121,21 +123,47 @@ export interface BucketResult {
   yours: boolean;
 }
 
-export interface BucketSessionState {
+export interface ClutchState {
+  ordinal: number;
+  count: number;
+  length: number;
+  part: "prepare" | "watch" | "ready" | "reproduce";
+  cueAt: string;
+  cueMs: number;
+  endsAt: string;
+  completed: number;
+  locked: boolean;
+  shownSequence: PositionId[] | null;
+}
+
+export interface ClutchResult {
+  correctPositions: number;
+  perfectSequences: number;
+  attemptedSequences: number;
+}
+
+export interface ArcadeResult extends BucketResult {
+  clutch: ClutchResult | null;
+}
+
+export interface ArcadeSessionState {
   format: "arcade";
   session: LegacySessionState["session"] & { title: string };
   participantCount: number;
   participant: BucketPlayer | null;
   serverNow: string;
-  stage: "lobby" | "bucketBlitz" | "results";
+  stage: "lobby" | "bucketBlitz" | "transition" | "clutchTime" | "results";
   stageEndsAt: string | null;
   roundIndex: number | null;
   bucket: {
-    totalAttempts: number;
+    totalAttempts: number | null;
     completedAttempts: number;
     baskets: number;
   } | null;
-  results: BucketResult[] | null;
+  stageStartsAt: string | null;
+  clutch: ClutchState | null;
+  clutchTotalPositions: number | null;
+  results: ArcadeResult[] | null;
 }
 
-export type SessionState = LegacySessionState | BucketSessionState;
+export type SessionState = LegacySessionState | ArcadeSessionState;

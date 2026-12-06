@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: TerpRally Sessions API
-  version: 0.3.0
+  version: 0.5.0
 servers:
   - url: http://localhost:3000
 paths:
@@ -124,7 +124,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Code" }]
     post:
       operationId: shootBucketBlitz
-      description: The server scores the normalized upward shooting gesture. An unavailable attempt ID is rejected. Duplicate or out-of-window submissions return 409 without changing previously saved results.
+      description: The server scores each valid gesture received before the round deadline, including a shot still animating when time expires. Duplicate or out-of-window submissions return 409. Timed rounds require the ordinal alongside the attempt ID.
       security: [{ participant: [] }]
       requestBody:
         required: true
@@ -135,6 +135,13 @@ paths:
               required: [attemptId, directionX, directionY, power]
               properties:
                 attemptId: { type: string, pattern: "^[a-f0-9]{64}$" }
+                ordinal:
+                  {
+                    type: integer,
+                    minimum: 0,
+                    maximum: 2147483647,
+                    description: Zero-based shot number. Required for timed rounds.,
+                  }
                 directionX:
                   {
                     type: number,
@@ -150,6 +157,33 @@ paths:
                     description: Upward component of a unit vector,
                   }
                 power: { type: number, minimum: 0.12, maximum: 1 }
+      responses:
+        "200": { $ref: "#/components/responses/Snapshot" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/sessions/{code}/play:
+    parameters: [{ $ref: "#/components/parameters/Code" }]
+    post:
+      operationId: lockClutchPlay
+      description: Submits one sequence during its reproduction window. The server computes the correct prefix. Repeated and out-of-window requests return 409.
+      security: [{ participant: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ordinal, positions]
+              properties:
+                ordinal: { type: integer, minimum: 0, maximum: 2 }
+                positions:
+                  type: array
+                  minItems: 3
+                  maxItems: 6
+                  items: { $ref: "#/components/schemas/CourtPosition" }
       responses:
         "200": { $ref: "#/components/responses/Snapshot" }
         "400": { $ref: "#/components/responses/Error" }
@@ -210,6 +244,20 @@ components:
         mapping:
           arcade: "#/components/schemas/ArcadeSession"
           legacyTrivia: "#/components/schemas/LegacySession"
+    CourtPosition:
+      type: string
+      enum:
+        [
+          left-corner,
+          left-block,
+          right-block,
+          right-corner,
+          left-wing,
+          free-throw,
+          right-wing,
+          left-guard,
+          right-guard,
+        ]
     ArcadeSession:
       type: object
       required:
@@ -222,7 +270,10 @@ components:
           stage,
           stageEndsAt,
           roundIndex,
+          stageStartsAt,
           bucket,
+          clutch,
+          clutchTotalPositions,
           results,
         ]
       properties:
@@ -257,6 +308,11 @@ components:
                     x: { type: number }
                     y: { type: number }
                     radius: { type: number }
+                    depth:
+                      {
+                        type: number,
+                        description: Present on the perspective court model.,
+                      }
             lastShot:
               type: object
               nullable: true
@@ -267,15 +323,57 @@ components:
                 made: { type: boolean }
                 precision: { type: integer, minimum: 0, maximum: 1000 }
         serverNow: { type: string, format: date-time }
-        stage: { type: string, enum: [lobby, bucketBlitz, results] }
+        stage:
+          {
+            type: string,
+            enum: [lobby, bucketBlitz, transition, clutchTime, results],
+          }
         stageEndsAt: { type: string, format: date-time, nullable: true }
         roundIndex: { type: integer, nullable: true }
+        stageStartsAt: { type: string, format: date-time, nullable: true }
+        clutchTotalPositions: { type: integer, nullable: true }
+        clutch:
+          type: object
+          nullable: true
+          required:
+            [
+              ordinal,
+              count,
+              length,
+              part,
+              cueAt,
+              cueMs,
+              endsAt,
+              completed,
+              locked,
+              shownSequence,
+            ]
+          properties:
+            ordinal: { type: integer }
+            count: { type: integer }
+            length: { type: integer }
+            part: { type: string, enum: [prepare, watch, ready, reproduce] }
+            cueAt: { type: string, format: date-time }
+            cueMs: { type: integer }
+            endsAt: { type: string, format: date-time }
+            completed: { type: integer }
+            locked: { type: boolean }
+            shownSequence:
+              description: Returned only to joined players during the current play's presentation window.
+              type: array
+              nullable: true
+              items: { $ref: "#/components/schemas/CourtPosition" }
         bucket:
           type: object
           nullable: true
           required: [totalAttempts, completedAttempts, baskets]
           properties:
-            totalAttempts: { type: integer, enum: [3, 5] }
+            totalAttempts:
+              {
+                type: integer,
+                nullable: true,
+                description: Null for timed rounds.,
+              }
             completedAttempts: { type: integer, minimum: 0 }
             baskets: { type: integer, minimum: 0 }
         results:
@@ -284,13 +382,29 @@ components:
           items:
             type: object
             required:
-              [displayName, baskets, completedAttempts, precisionTotal, yours]
+              [
+                displayName,
+                baskets,
+                completedAttempts,
+                precisionTotal,
+                yours,
+                clutch,
+              ]
             properties:
               displayName: { type: string }
               baskets: { type: integer, minimum: 0 }
               completedAttempts: { type: integer, minimum: 0 }
               precisionTotal: { type: integer, minimum: 0 }
               yours: { type: boolean }
+              clutch:
+                type: object
+                nullable: true
+                required:
+                  [correctPositions, perfectSequences, attemptedSequences]
+                properties:
+                  correctPositions: { type: integer }
+                  perfectSequences: { type: integer }
+                  attemptedSequences: { type: integer }
     LegacySession:
       type: object
       required:

@@ -1,6 +1,6 @@
 # TerpRally
 
-TerpRally is a multiplayer halftime game show for Maryland sporting events. Stage 1 runs Bucket Blitz, a live swipe-to-shoot basketball round with persisted multiplayer results.
+TerpRally is a multiplayer halftime game show for Maryland sporting events. Stage 2 runs Bucket Blitz and Clutch Time with automatic progression and persistent two-game results.
 
 ## Local setup
 
@@ -22,13 +22,14 @@ Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, and
 
 1. Open [presenter controls](http://localhost:3000/presenter), unlock them with the operator token, select a timing profile, and create an event.
 2. Open the presentation board in its own tab. In three separate browser profiles or devices, open the player link or scan the QR, then join with distinct names. Confirm the board shows three joined.
-3. Select **Start halftime**. On each player screen, drag upward from the ball toward the hoop and release. Drag farther for more power and use the dotted preview to aim. Accelerated mode gives each player three attempts in 30 seconds.
-4. Watch the board's shot and basket totals update. Refresh a player to confirm their remaining attempts persist, and refresh the presenter to confirm the event is restored.
-5. Let the round finish and compare results. Create a new event and check that the previous board still shows its original results.
+3. Select **Start halftime** once. Swipe upward from the ball toward the rim. A short, straight swipe works for the opening basket. Accelerated mode gives players 30 seconds to make as many baskets as they can.
+4. After the five-second transition, watch the highlighted spots. Tap them in order and select **Lock play**. Accelerated mode presents plays of three and four passes.
+5. Watch the board update as shots and plays are accepted. Refresh during a game or transition to confirm the current phase and accepted attempts are restored.
+6. Let both rounds finish and compare results. Create a new event and check that the previous board still shows its original results.
 
 For phones on the same Wi-Fi, run `npm run dev -- --hostname 0.0.0.0` and open `http://<host-LAN-IP>:3000/presenter` on the presenter computer. On macOS, `ipconfig getifaddr en0` usually returns the Wi-Fi address. Use that same reachable origin for the presenter and board so their links and QR point to the LAN address. Networks with client isolation require another shared network or a hosted deployment.
 
-See [the product specification](docs/PRODUCT.md) and [stage progress](PROGRESS.md).
+See [the product specification](docs/PRODUCT.md), [the system design](docs/SYSTEM_DESIGN.md), and [stage progress](PROGRESS.md).
 
 ## Team workflow
 

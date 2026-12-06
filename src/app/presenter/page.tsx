@@ -104,6 +104,7 @@ export default function Presenter() {
         <h2>Presenter controls</h2>
         {!authorized ? (
           <form
+            key="presenter-login"
             className="configuration"
             onSubmit={(event) => {
               event.preventDefault();
@@ -133,6 +134,7 @@ export default function Presenter() {
           </form>
         ) : (
           <form
+            key="event-configuration"
             className="configuration"
             onSubmit={(event) => {
               event.preventDefault();
@@ -197,12 +199,8 @@ export default function Presenter() {
             <label>
               Timing profile
               <select name="mode" defaultValue={demonstration.mode}>
-                <option value="accelerated">
-                  Accelerated · 3 shots / 30 seconds
-                </option>
-                <option value="standard">
-                  Standard · 5 shots / 60 seconds
-                </option>
+                <option value="accelerated">Accelerated · 1:09 play</option>
+                <option value="standard">Standard · 2:05 play</option>
               </select>
             </label>
             <div className="join-fields">
@@ -279,6 +277,15 @@ export default function Presenter() {
               taken
             </p>
           )}
+          {active?.stage === "transition" && (
+            <p className="notice">Clutch Time starts next.</p>
+          )}
+          {active?.stage === "clutchTime" && (
+            <p className="notice">
+              Clutch Time is live · {active.clutch?.completed ?? 0} plays
+              submitted
+            </p>
+          )}
           {started && active?.stage === "lobby" && (
             <p className="notice" role="status">
               Halftime scheduled.
@@ -286,7 +293,11 @@ export default function Presenter() {
           )}
           {active?.format === "arcade" && active.results && (
             <div className="notice">
-              <h3>Bucket Blitz results</h3>
+              <h3>
+                {active.clutchTotalPositions
+                  ? "Two-game results"
+                  : "Bucket Blitz results"}
+              </h3>
               {active.results.length === 0 ? (
                 <p>No participants joined.</p>
               ) : (
@@ -295,7 +306,19 @@ export default function Presenter() {
                     <li key={index}>
                       <strong>{row.displayName}</strong>
                       <span>
-                        {row.baskets}/{active.bucket?.totalAttempts} baskets
+                        {row.baskets}
+                        {active.bucket?.totalAttempts != null &&
+                          `/${active.bucket.totalAttempts}`}{" "}
+                        {row.baskets === 1 &&
+                        active.bucket?.totalAttempts == null
+                          ? "basket"
+                          : "baskets"}
+                        {row.clutch && (
+                          <span className="result-clutch">
+                            {row.clutch.correctPositions}/
+                            {active.clutchTotalPositions} remembered
+                          </span>
+                        )}
                       </span>
                     </li>
                   ))}
