@@ -1,6 +1,16 @@
 # TerpRally progress
 
-## Development checkpoint
+## Continuous competition release
+
+- New Quick and Full Rallies use continuous Bucket Blitz with immediate replenishment, independent ball flight and request handling, and server-scored gestures. The database deduplicates a participant's shot ID, rejects altered retries, and accepts new shots only before the authoritative deadline. Frozen sessions retain their original rules.
+- Quick and Full keep the 64- and 230-second reveal schedules. Clutch Time submits automatically at the last tap and keeps the 5/7 and 5/7/9 progression. Terp Takes retains screened text, anonymous assignments, and persisted voting. A failed assignment due to invalid data falls back to objective scoring.
+- Championship basketball is relative to the highest basket count among eligible players. When no eligible player scores, everyone receives zero basketball credit. Ties use average precision over made shots after the published skill comparisons. Final ranks and the single private reward are still transactional.
+- The previous build returned HTTP 503 with SQLSTATE 22023 on a controlled archived-session fixture whose Clutch Time sequences were a JSON object. The current build returned HTTP 200 with final results and no champion for the invalid plan. The regression test runs both versions of finalization against the same fixture.
+- The original reported 503 remains unconfirmed. A normal three-player replay on the prior build completed successfully, and an aggregate inspection of the existing local database found no malformed memory plans among 63 arcade sessions. Failure logs now record a request ID, operation, available session and phase context, SQLSTATE, and stack frames.
+- In the Quick browser run, the second touch release followed the first by 100 ms with two active balls and requests pending. The run recovered a lost shot response, a lost memory response, and three temporary results errors automatically. It reached the reveal in 64.1 seconds.
+- Production loopback on PGlite completed five consecutive Quick Rallies with 1, 3, 30, 45, and 3 entrants, and two overlapping Full Rallies with 3 and 30 entrants. The 30-player Full run accepted 720 shots, 90 plays, 30 takes, and 150 votes. A sustained 30-player Quick run accepted 1,451 shots with 107 ms submission p95. The Full browser reveal occurred at 230.2 seconds. The three-player development smoke, all 18 automated tests, formatting, lint, types, production build, and OpenAPI syntax passed. See the system design for latency.
+
+## Fixed-window development checkpoint (historical)
 
 - Quick Rally and Full Halftime Rally are playable from registration through scoring and private reward fulfillment. Bucket Blitz offers five synchronized shot windows, Clutch Time advances automatically, and Full Halftime Rally adds moderated Terp Takes and anonymous voting.
 - Formatting, lint, TypeScript, all 17 automated tests, and the production build passed on the current implementation. The browser and local concurrency results below document the gameplay rehearsal.

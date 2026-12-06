@@ -14,22 +14,22 @@ The hackathon demo uses actual players, gameplay, and results with a fictional e
 
 | Game         | Gameplay                                                                                                                                                                                  | Normalized weight |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Bucket Blitz | Swipe or drag and release to shoot. Quick Rally uses five shared five-second windows. Full Halftime Rally uses five shared twelve-second windows.                                         | 40%               |
+| Bucket Blitz | Swipe or drag and release continuously for the full round. Each release immediately leaves another ball ready.                                                                            | 40%               |
 | Terp Takes   | Submit a short answer to a Maryland-themed prompt and anonymously compare assigned pairs. Balance exposure, prevent self-votes and duplicate votes, and require adequate voting coverage. | 30%               |
 | Clutch Time  | Remember and reproduce increasingly difficult sequences of court positions. The server generates and validates sequences.                                                                 | 30%               |
 
-The server stores made shots and integer precision from 0 to 1000. Precision only breaks ties among participants with the same basket count.
+The server stores made shots and integer precision from 0 to 1000. Precision is used only as the final merit tiebreaker.
 
 ## Competition formats
 
-- **Quick Rally** uses a five-second opening, five five-second Bucket Blitz windows, a four-second transition, two 13-second Clutch Time plays (five and seven passes), and a four-second reveal. The intended walkthrough is 64 seconds from Start, excluding manually managed registration.
+- **Quick Rally** uses a five-second opening, 25 seconds of continuous Bucket Blitz, a four-second transition, two 13-second Clutch Time plays (five and seven passes), and a four-second reveal. The intended walkthrough is 64 seconds from Start, excluding manually managed registration.
 - **Full Halftime Rally** opens for five seconds, then schedules 60 seconds of Bucket Blitz, a five-second prompt introduction, 45 seconds to write, 55 seconds to vote, a three-second close, a five-second transition, three 16-second Clutch Time plays (five, seven and nine passes), and a four-second reveal. The intended walkthrough is 230 seconds from Start. Both formats use one server-owned timeline and keep their configuration for the life of the session.
 
 ## Championship and reward
 
-B is baskets divided by five. M is correct prefix passes divided by the configured passes. C is `(wins + 2) / (completed comparisons + 4)` for an eligible response. Overall performance is `P = 0.40B + 0.30C + 0.30M`. Quick Rally and globally unscored creative rounds use `(0.40B + 0.30M) / 0.70`. The weights are product choices.
+B is the player's made baskets divided by the highest basket count among championship-eligible players in that rally. If nobody eligible scores, B is zero. M is correct prefix passes divided by the configured passes. C is `(wins + 2) / (completed comparisons + 4)` for an eligible response. Overall performance is `P = 0.40B + 0.30C + 0.30M`. Quick Rally and globally unscored creative rounds use `(0.40B + 0.30M) / 0.70`. The weights are product choices.
 
-Eligibility requires an accepted shot and memory play. When creativity counts, submit an eligible take and vote at least once if you were assigned a valid comparison. Rank by score, combined objective performance, basket rate, perfect plays, and shot precision. Secure random order applies only to any exact remaining ties. Finalization persists one example reward, visible to the winning browser and presenter. Only the presenter can record distribution.
+Eligibility requires an accepted shot and memory play. When creativity counts, submit an eligible take and vote at least once if you were assigned a valid comparison. Rank by score, combined objective performance, basket rate, perfect plays, and average precision over made shots (zero with no makes). Secure random order applies only to any exact remaining ties. Finalization persists one example reward, visible to the winning browser and presenter. Only the presenter can record distribution.
 
 ## Terp Takes and moderation
 

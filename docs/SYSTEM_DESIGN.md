@@ -15,20 +15,22 @@ The presenter creates a session with a code, event, reward and frozen JSON game 
 
 The Start action sets one database timestamp. The server calculates phases and authoritative windows from that timestamp. Active player and board pages poll approximately once a second with jitter. Polling slows in hidden tabs and stops after results or cancellation. Clients render countdowns and animations locally. A refresh fetches the current phase and stored attempts. The board receives aggregates and no playable sequence. The app retains the existing session/participant indexes and uses a three-connection PostgreSQL pool per deployed instance with prepared statements disabled for transaction poolers.
 
-| Table                        | Role                                                                             |
-| ---------------------------- | -------------------------------------------------------------------------------- |
-| `rally.sessions`             | Event, reward, game plan, start, cancellation and finalization times             |
-| `rally.session_participants` | Session membership and digested browser identity                                 |
-| `rally.bucket_shots`         | One normalized input and server-computed outcome per participant and shot window |
-| `rally.clutch_submissions`   | One submitted sequence and computed prefix per participant and play              |
-| `rally.scores`               | Persisted basket totals                                                          |
-| `rally.championship_results` | Eligible ranks, exact score fraction and unique reference for the winner         |
+| Table                        | Role                                                                         |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| `rally.sessions`             | Event, reward, game plan, start, cancellation and finalization times         |
+| `rally.session_participants` | Session membership and digested browser identity                             |
+| `rally.bucket_shots`         | One normalized input and server-computed outcome per participant and shot ID |
+| `rally.clutch_submissions`   | One submitted sequence and computed prefix per participant and play          |
+| `rally.scores`               | Persisted basket totals                                                      |
+| `rally.championship_results` | Eligible ranks, exact score fraction and unique reference for the winner     |
 
 ## Game rules and concurrency
 
-Bucket Blitz maps the vertical component of a swipe to court depth and the horizontal component to lateral aim. The shared model moves a projected ball through a deterministic arc. At the descending rim-height crossing, the ball center must fit inside the rim ellipse after subtracting its projected radius and the rim stroke. Overlapping edge shots visibly rebound. Integer precision from 0 to 1000 measures distance within the remaining opening. Older frozen plans retain their original geometry. Each Quick Rally window lasts five seconds and each Full Rally window lasts twelve; both authorize one indexed configuration. The server checks the ordinal, identity-bound attempt digest and arrival time, then recomputes the outcome. Identical retries return success without adding another row. A changed payload for the same window is rejected. Pointer coordinates use the rendered SVG transform and each new shot window restores the ball automatically. Local animation responds immediately, while only accepted scores enter standings. A pending response for a previous window cannot lock the next one.
+Bucket Blitz maps vertical swipe displacement to depth and horizontal displacement to aim. Shared deterministic physics compares the descending ball against the rim opening after accounting for projected ball radius and rim stroke. Edge hits rebound visibly, and shot precision measures proximity to the center.
 
-Clutch Time uses two 13-second slots (five and seven passes) in Quick Rally and three 16-second slots (five, seven and nine passes) in Full Halftime Rally. Each new slot schedules a one-second preparation, an 800 ms lead, 650 ms per pass and a 450 ms handoff into reproduction. Nonconsecutive repeats are allowed. Joined players receive the sequence during Watch, and the board shows aggregate activity. The database accepts an exact replay of an accepted sequence without amending its score, even after the deadline or finalization. A different sequence for that play is rejected. The first incorrect position ends scoring for that play.
+New sessions allow continuous shots for 25 seconds in Quick Rally and 60 seconds in Full Rally. A new ball stays ready while the previous balls animate in a single SVG animation loop. Each release submits a random shot ID and normalized gesture independently. The server scores the shot, then accepts it only if the database write function receives it before the shared deadline. Identical retries return the original outcome and current totals, including after the buzzer. Conflicting retries return 409. Each participant can have up to eight accepted gestures per rolling second. The browser permits 16 outstanding submissions, retries a failed transport once, and reconciles with authoritative polling. This rate limit constrains flooding and cannot distinguish every form of automated input. Existing frozen plans retain their original rules and result formulas.
+
+Clutch Time uses two 13-second slots (five and seven passes) in Quick Rally and three 16-second slots (five, seven and nine passes) in Full Halftime Rally. Each new slot schedules a one-second preparation, an 800 ms lead, 650 ms per pass and a 450 ms handoff into reproduction. Nonconsecutive repeats are allowed. Joined players receive the sequence during Watch, and the board shows aggregate activity. The database accepts an exact replay of an accepted sequence without amending its score, even after the deadline or finalization. A different sequence for that play is rejected. The final tap submits automatically. The first incorrect position ends scoring for that play.
 
 ### Terp Takes allocation and public safety
 
@@ -40,7 +42,7 @@ Hiding a take removes both sides of every affected comparison from scoring and c
 
 ### Finalization and fulfillment
 
-The database serializes each participant's write and locks the session during finalization. Quick or fallback performance uses the exact objective fraction over the 0.70 weight. Full performance uses `0.40B + 0.30C + 0.30M`, rounded once at a billionth for comparisons. Eligibility requires objective attempts and, when creativity counts, an eligible response plus a vote if a valid comparison was available. Ranking then compares combined objective performance, basket rate, perfect plays, and made-shot precision before secure random resolution of exact ties. The persisted rank-one entry has the only reward reference. The operator or winning browser can read it. Only the protected operator action can mark distribution. Repeating it preserves the original timestamp.
+The database serializes each participant's write and locks the session during finalization. New continuous sessions normalize baskets by the best eligible player's basket count, or use zero if nobody eligible scored. Quick or fallback performance uses the exact objective fraction over the 0.70 weight. Full performance uses `0.40B + 0.30C + 0.30M`, rounded once at a billionth for comparisons. Eligibility requires objective attempts and, when creativity counts, an eligible response plus a vote if a valid comparison was available. Ranking then compares combined objective performance, made baskets, perfect plays, and average made-shot precision before secure random resolution of exact ties. The persisted rank-one entry has the only reward reference. The operator or winning browser can read it. Only the protected operator action can mark distribution. Repeating it preserves the original timestamp.
 
 ## Measured Quick Rally workload (prior rehearsal)
 
@@ -82,9 +84,9 @@ Hosted PostgreSQL, HTTPS cookie behavior in the deployed environment, cellular a
 
 ## Deadline recovery
 
-The player and stadium retire expired game views using the last synchronized deadline and wait for a fresh authoritative snapshot. The final transition shows championship preparation while results are still unavailable. Polling stops after three consecutive failures and offers an explicit reconnect, preserving the browser identity and all accepted submissions. Request timeouts also apply during gameplay and to the presenter. Session failure logs include sanitized stack frames and SQLSTATE where the database supplies one.
+The player and stadium retire expired game views using the last synchronized deadline and wait for a fresh authoritative snapshot. The final transition shows championship preparation while results are still unavailable. After three consecutive failures players see Reconnect while automatic recovery continues with bounded backoff. Reconnecting preserves the browser identity and all accepted submissions. Request timeouts also apply during gameplay and to the presenter. Session failure logs include sanitized stack frames and SQLSTATE where the database supplies one.
 
-## Gameplay refinement measurements
+## Fixed-window rehearsal measurements (historical)
 
 These production-build tests ran over loopback against single-process PGlite. The Quick Rally cohorts ran concurrently, each with one player skipping gameplay. They tested all five shot windows, including all-made, all-missed and mixed scoring, buzzer submissions, changed duplicates, post-deadline replays, result consistency, and reward privacy. The results observation includes concurrent client reads and their latency.
 
@@ -95,3 +97,21 @@ These production-build tests ran over loopback against single-process PGlite. Th
 | 45            | 220 / 88               | 83 / 276 / 640 ms        | 73 ms            | 60.633 s         |
 
 The 30-player Full Rally completed 30 takes, 150 votes, and 90 memory submissions, with 10 completed exposures per take. Ordinary requests took 30 / 165 / 262 ms (median / p95 / maximum), memory submissions took 79 / 152 / 152 ms, and the concurrent final-read burst finished in 171 ms. All four reported cohorts had zero unexpected HTTP errors. This run does not establish hosted database, public network, or physical-device timings.
+
+## Continuous release rehearsal
+
+The following runs used one production server and one PGlite database on loopback. The five Quick Rallies ran consecutively without a restart or reset, while the two Full Rallies overlapped. Each Quick cohort with multiple players included one player who sat out the objective games.
+
+| Format | Entrants | Accepted shots | Shot median / p95 / max | Final result burst |
+| ------ | -------- | -------------- | ----------------------- | ------------------ |
+| Quick  | 1        | 21             | 8 / 16 / 16 ms          | 9 ms               |
+| Quick  | 3        | 41             | 12 / 19 / 21 ms         | 14 ms              |
+| Quick  | 30       | 581            | 65 / 88 / 90 ms         | 154 ms             |
+| Quick  | 45       | 881            | 91 / 214 / 233 ms       | 258 ms             |
+| Quick  | 3        | 41             | 8 / 33 / 36 ms          | 25 ms              |
+| Full   | 3        | 72             | 18 / 31 / 33 ms         | 44 ms              |
+| Full   | 30       | 720            | 66 / 115 / 142 ms       | 211 ms             |
+
+No unexpected HTTP failures were recorded in those runs. Quick phase propagation ranged from 5 to 64 ms at the opening boundary. Thirty Full participants also saved 90 memory plays, 30 screened takes and 150 votes, with 10 completed exposures per take. The Chromium Quick run observed a 100 ms interval between touch releases with both shots in flight and both requests pending. Hosted PostgreSQL, public network behavior, and physical phones remain unverified.
+
+A separate 30-player Quick run issued two shots per participant about once per second across the round, with one entrant sitting out. It accepted 1,451 shots, with 72 / 107 / 109 ms shot latency (median / p95 / maximum), a 35 ms opening phase observation, and a 240 ms final result burst. It recorded zero unexpected HTTP failures. The three-profile Full browser rehearsal reached the reveal at 230.2 seconds.
