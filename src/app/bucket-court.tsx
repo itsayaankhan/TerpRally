@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
 import {
   ballStart,
   ballRadius,
@@ -16,6 +23,8 @@ import {
 } from "@/competition/bucket-blitz";
 import type {
   BucketPlayer,
+  ContinuousShotRequest,
+  ContinuousShotReceipt,
   ArcadeSessionState,
   ShotRequest,
 } from "@/competition/contracts";
@@ -23,6 +32,8 @@ import type {
 type Flight = ReturnType<typeof evaluateShot>;
 type ScreenPoint = ReturnType<typeof shotPoint>;
 type Point = typeof ballStart;
+type AirborneShot = { id: string; trajectory: Flight; launchedAt: number };
+
 const rest: ScreenPoint = { ...ballStart, scale: 1, groundY: 0.958 };
 const centerHoop: Hoop = { x: 0.5, y: 0.42, depth: 0.78, radius: 0.085 };
 
@@ -51,6 +62,8 @@ function Court({
   turn = 0,
   preview,
   pulse = 0,
+  airborne = [],
+  onLanding,
   ...pointer
 }: {
   hoop: Hoop;
@@ -58,6 +71,8 @@ function Court({
   turn?: number;
   preview?: string;
   pulse?: number;
+  airborne?: readonly AirborneShot[];
+  onLanding?: (shot: AirborneShot) => void;
   onPointerDown?: (event: PointerEvent<SVGSVGElement>) => void;
   onPointerMove?: (event: PointerEvent<SVGSVGElement>) => void;
   onPointerUp?: (event: PointerEvent<SVGSVGElement>) => void;
@@ -65,6 +80,45 @@ function Court({
   onLostPointerCapture?: (event: PointerEvent<SVGSVGElement>) => void;
 }) {
   const id = useId();
+  const flightLayer = useRef<SVGGElement>(null);
+  useEffect(() => {
+    const layer = flightLayer.current;
+    if (!layer || !airborne.length || !onLanding) return;
+    const nodes = Array.from(layer.children, (node) => ({
+      shadow: node.children[0],
+      ball: node.children[1],
+    }));
+    const finished = new Set<string>();
+    const speed = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 350
+      : 590;
+    let frame = 0;
+    function update(now: number) {
+      for (const [index, shot] of airborne.entries()) {
+        if (finished.has(shot.id)) continue;
+        const elapsed = Math.max(0, (now - shot.launchedAt) / speed);
+        if (elapsed >= shot.trajectory.duration) {
+          finished.add(shot.id);
+          onLanding?.(shot);
+          continue;
+        }
+        const point = shotPoint(shot.trajectory, elapsed);
+        const { shadow, ball } = nodes[index];
+        shadow.setAttribute(
+          "transform",
+          `translate(${point.x * W} ${point.groundY * H}) scale(${point.scale})`,
+        );
+        ball.setAttribute(
+          "transform",
+          `translate(${point.x * W} ${point.y * H}) scale(${point.scale}) rotate(${elapsed * 360})`,
+        );
+      }
+      if (finished.size < airborne.length)
+        frame = requestAnimationFrame(update);
+    }
+    frame = requestAnimationFrame(update);
+    return () => cancelAnimationFrame(frame);
+  }, [airborne, onLanding]);
   const rim =
     hoop.depth === undefined
       ? hoop
@@ -281,6 +335,17 @@ function Court({
         />
       )}
       {deep && ball}
+      <g ref={flightLayer} aria-hidden="true">
+        {airborne.map(({ id: shotId }) => (
+          <g
+            key={shotId}
+            style={{ "--ball-fill": `url(#${id}-ball)` } as React.CSSProperties}
+          >
+            <ellipse rx={20} ry={5} fill="#463223" opacity=".32" />
+            <g>{basketball()}</g>
+          </g>
+        ))}
+      </g>
       <g
         key={pulse}
         className={pulse ? "swish-rim" : undefined}
@@ -581,6 +646,170 @@ export function BucketCourt({
               : "Round complete. Waiting for the clock."}
           </span>
         )}
+      </div>
+    </div>
+  );
+}
+
+const emptyShots: AirborneShot[] = [];
+
+function newShotId() {
+  // getRandomValues also works when phones connect to a local HTTP rehearsal.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export function ContinuousBucketCourt({
+  player,
+  hoop,
+  deadline,
+  submit,
+}: {
+  player: BucketPlayer;
+  hoop: Hoop;
+  deadline: number;
+  submit: (shot: ContinuousShotRequest) => Promise<ContinuousShotReceipt>;
+}) {
+  const [airborne, setAirborne] = useState(emptyShots);
+  const [preview, setPreview] = useState<string>();
+  const [acknowledged, setAcknowledged] = useState(0);
+  const [feedback, setFeedback] = useState("");
+  const [issue, setIssue] = useState("");
+  const [swishes, setSwishes] = useState(0);
+  const held = useRef<{ pointer: number; from: Point } | null>(null);
+  const inFlight = useRef(0);
+  const active = useRef(true);
+
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+
+  const onLanding = useCallback((shot: AirborneShot) => {
+    setAirborne((current) => current.filter((entry) => entry.id !== shot.id));
+    if (shot.trajectory.made) setSwishes((count) => count + 1);
+    setFeedback(
+      shot.trajectory.made
+        ? "SWISH!"
+        : shot.trajectory.model === "court" && shot.trajectory.rimContact
+          ? "Off the rim"
+          : "Missed",
+    );
+  }, []);
+
+  function clear(event: PointerEvent<SVGSVGElement>) {
+    if (held.current?.pointer !== event.pointerId) return;
+    held.current = null;
+    setPreview(undefined);
+  }
+
+  function release(event: PointerEvent<SVGSVGElement>) {
+    if (held.current?.pointer !== event.pointerId) return;
+    const { from } = held.current;
+    clear(event);
+    const to = normalized(event);
+    if (performance.now() >= deadline) return;
+    const gesture = gestureShot(to.x - from.x, from.y - to.y);
+    if (!gesture) return;
+    if (inFlight.current >= 16) {
+      setIssue("Still confirming shots. Try again in a moment.");
+      return;
+    }
+    const shotId = newShotId();
+    setAirborne((current) => [
+      ...current,
+      {
+        id: shotId,
+        trajectory: evaluateShot(gesture, hoop),
+        launchedAt: performance.now(),
+      },
+    ]);
+    inFlight.current++;
+    setIssue("");
+    void submit({ ...gesture, shotId })
+      .then((receipt) => {
+        if (active.current)
+          setAcknowledged((current) => Math.max(current, receipt.baskets));
+      })
+      .catch((error: unknown) => {
+        if (active.current)
+          setIssue(
+            error instanceof Error
+              ? error.message
+              : "Shot could not be confirmed.",
+          );
+      })
+      .finally(() => {
+        inFlight.current--;
+      });
+  }
+
+  const score = Math.max(player.baskets, acknowledged);
+  return (
+    <div className="bucket-game">
+      <div className="arcade-hud">
+        <span>
+          <strong>{score}</strong> {score === 1 ? "basket" : "baskets"}
+        </span>
+      </div>
+      <Court
+        hoop={hoop}
+        point={rest}
+        airborne={airborne}
+        pulse={swishes}
+        preview={preview}
+        onLanding={onLanding}
+        onPointerDown={(event) => {
+          if (
+            held.current ||
+            event.button !== 0 ||
+            performance.now() >= deadline
+          )
+            return;
+          const from = normalized(event);
+          if (Math.hypot(from.x - ballStart.x, from.y - ballStart.y) > 0.12)
+            return;
+          held.current = { pointer: event.pointerId, from };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          if (held.current?.pointer !== event.pointerId) return;
+          const to = normalized(event);
+          const from = held.current.from;
+          const gesture = gestureShot(to.x - from.x, from.y - to.y);
+          if (!gesture) {
+            setPreview(undefined);
+            return;
+          }
+          const trajectory = evaluateShot(gesture, hoop);
+          setPreview(
+            Array.from({ length: 10 }, (_, index) => {
+              const point = shotPoint(trajectory, index * 0.055);
+              return `${index ? "L" : "M"}${point.x * W} ${point.y * H}`;
+            }).join(" "),
+          );
+        }}
+        onPointerUp={release}
+        onPointerCancel={clear}
+        onLostPointerCapture={clear}
+      />
+      <div className="shot-caption" aria-live="polite">
+        <span>Swipe up from the ball. Keep shooting until the buzzer.</span>
+        {feedback && (
+          <strong
+            className={feedback === "SWISH!" ? "shot-made" : "shot-missed"}
+          >
+            {feedback}
+          </strong>
+        )}
+        {issue && <span className="arcade-error">{issue}</span>}
       </div>
     </div>
   );

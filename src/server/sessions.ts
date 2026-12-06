@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { isJoinCode, normalizeJoinCode } from "@/competition/codes";
 import type { PublicQuestion, SessionState } from "@/competition/contracts";
@@ -9,15 +9,21 @@ import { visibleText } from "@/competition/text";
 import { getPhaseOne } from "@/competition/timeline";
 import { database } from "./db";
 import { authorized, digest } from "./presenter";
-import { bucketSnapshot, saveBucketShot, type SessionRow } from "./bucket";
+import {
+  bucketSnapshot,
+  saveBucketShot,
+  saveContinuousShot,
+  type SessionRow,
+} from "./bucket";
 import { isShotInput } from "@/competition/bucket-blitz";
 import { saveClutchPlay } from "./clutch";
 import { clutchRound, isReproduction } from "@/competition/clutch-time";
-import { demoBucketRound, type GamePlan } from "@/competition/game-plan";
+import { continuousBucketRound, type GamePlan } from "@/competition/game-plan";
 
 import { prompts, takesRounds } from "@/competition/terp-takes";
 import { moderateText, safeDisplayName } from "./moderation";
 import { mutateTake } from "./takes";
+import { SessionStateError, sqlState } from "./session-errors";
 
 const cookieName = "terprally_player";
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -156,19 +162,25 @@ async function snapshot(
   };
 }
 
-function unavailable(error: unknown) {
-  console.error(
-    "TerpRally session unavailable",
-    error instanceof Error ? error.name : "Unknown error",
-    error instanceof Error &&
-      "code" in error &&
-      typeof error.code === "string" &&
-      /^[A-Z0-9]{5}$/.test(error.code)
-      ? { sqlState: error.code }
-      : undefined,
-    error instanceof Error ? error.stack?.split("\n").slice(1, 4) : undefined,
-  );
-  return fail("The session is temporarily unavailable.", 503);
+function unavailable(error: unknown, action: string, code?: string) {
+  const requestId = randomUUID();
+  const context = error instanceof SessionStateError ? error : undefined;
+  const cause = context?.cause ?? error;
+  console.error("TerpRally session unavailable", {
+    requestId,
+    action,
+    code,
+    sessionId: context?.sessionId,
+    phase: context?.phase,
+    step: context?.step,
+    errorType: cause instanceof Error ? cause.name : typeof cause,
+    sqlState: sqlState(cause),
+    frames:
+      cause instanceof Error ? cause.stack?.split("\n").slice(1, 5) : undefined,
+  });
+  const response = fail("The session is temporarily unavailable.", 503);
+  response.headers.set("X-Request-ID", requestId);
+  return response;
 }
 
 export async function createSession(request: NextRequest) {
@@ -208,9 +220,7 @@ export async function createSession(request: NextRequest) {
       return fail("Enter an event title with 2–80 visible characters.", 400);
 
     const plan: GamePlan = [
-      mode === "accelerated"
-        ? demoBucketRound()
-        : { ...demoBucketRound(), seconds: 60 },
+      continuousBucketRound(mode),
       ...(mode === "standard"
         ? takesRounds(prompts[randomInt(prompts.length)])
         : []),
@@ -260,7 +270,7 @@ export async function createSession(request: NextRequest) {
     }
     return fail("Could not allocate a join code. Try again.", 503);
   } catch (error) {
-    return unavailable(error);
+    return unavailable(error, "create");
   }
 }
 
@@ -317,7 +327,7 @@ export async function takesAction(
         return fail("That option is no longer available.", 409);
     }
   } catch (error) {
-    return unavailable(error);
+    return unavailable(error, action, code);
   }
 }
 
@@ -421,6 +431,41 @@ export async function handleSession(
     if (action === "shot") {
       if (!token) return fail("Open the player lobby first.", 400);
       const input = await json(request);
+      if (input && "shotId" in input) {
+        if (
+          typeof input.shotId !== "string" ||
+          !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(
+            input.shotId,
+          ) ||
+          "attemptId" in input ||
+          !isShotInput(input)
+        )
+          return fail("Send a valid shooting gesture and shot ID.", 400);
+        const result = await saveContinuousShot(code, token, {
+          shotId: input.shotId,
+          directionX: input.directionX,
+          directionY: input.directionY,
+          power: input.power,
+        });
+        if (typeof result !== "string") return respond(result);
+        switch (result) {
+          case "missing":
+            return fail("Session not found.", 404);
+          case "closed":
+            return fail("Bucket Blitz is closed.", 409);
+          case "duplicate":
+            return fail(
+              "That shot ID was already used for another gesture.",
+              409,
+            );
+          case "limited":
+            return fail("Shoot again in a moment.", 429);
+          case "not_joined":
+            return fail("Join the session before shooting.", 403);
+          default:
+            return fail("This shot is unavailable.", 400);
+        }
+      }
       if (
         !input ||
         typeof input.attemptId !== "string" ||
@@ -534,6 +579,6 @@ export async function handleSession(
     }
     return response;
   } catch (error) {
-    return unavailable(error);
+    return unavailable(error, action, code);
   }
 }

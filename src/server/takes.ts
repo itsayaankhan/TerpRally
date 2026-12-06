@@ -36,11 +36,18 @@ export async function takesSnapshot(
 ): Promise<ArcadeSessionState["takes"]> {
   const db = await database();
   const voting = stage === "takesVote";
-  if (voting && !assigned)
-    await db.query("select rally.assign_takes($1, $2)", [
-      id,
-      iso(takes.voteAt),
-    ]);
+  if (voting && !assigned) {
+    const [result] = await db.query<{ sqlstate: string | null }>(
+      "select rally.assign_takes_or_fallback($1, $2) as sqlstate",
+      [id, iso(takes.voteAt)],
+    );
+    if (result.sqlstate)
+      console.warn("TerpRally voting assignment fell back", {
+        sessionId: id,
+        phase: stage,
+        sqlState: result.sqlstate,
+      });
+  }
   const [counts] = await db.query<{
     responses: number;
     votes: number;

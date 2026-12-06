@@ -252,13 +252,26 @@ try {
     let loseShot = true;
     let losePlay = true;
     window.failedFinalReads = 0;
+    window.pendingShots = 0;
+    window.peakPendingShots = 0;
     window.fetch = async (...args) => {
-      const response = await real(...args);
       const url = args[0];
-      if (url === "${root}/shot" && response.ok && loseShot) {
-        loseShot = false;
-        throw new TypeError("Test dropped the accepted shot response");
+      if (url === "${root}/shot") {
+        window.pendingShots++;
+        window.peakPendingShots = Math.max(window.peakPendingShots, window.pendingShots);
+        try {
+          const receipt = await real(...args);
+          await new Promise(resolve => setTimeout(resolve, 650));
+          if (receipt.ok && loseShot) {
+            loseShot = false;
+            throw new TypeError("Test dropped the accepted shot response");
+          }
+          return receipt;
+        } finally {
+          window.pendingShots--;
+        }
       }
+      const response = await real(...args);
       if (url === "${root}/play" && response.ok && losePlay) {
         losePlay = false;
         throw new TypeError("Test dropped the accepted memory response");
@@ -293,17 +306,21 @@ try {
   await phone.shoot(0.71, true);
   assert.ok(await phone(text("0 baskets")));
   await phone.shoot(0.71);
+  const replenishedAt = Date.now();
+  await phone.shoot(0.71);
+  const releaseIntervalMs = Date.now() - replenishedAt;
+  assert.ok(
+    await phone(
+      'document.querySelector(".court > g[aria-hidden=true]:has(> g > ellipse)")?.children.length >= 2',
+    ),
+  );
+  assert.ok(await phone("window.peakPendingShots >= 2"));
   await android.shoot(0.2);
-  await until(phone, text("1 basket"));
+  await until(phone, text("2 baskets"));
   await until(android, text("Missed"));
   if (process.env.TERPRALLY_SCREENSHOTS)
     await phone.capture(process.env.TERPRALLY_SCREENSHOTS + "/bucket.png");
-  for (let ordinal = 2; ordinal <= 5; ordinal++) {
-    await until(phone, text(`SHOT ${ordinal} / 5`), 6500);
-    await phone.shoot(0.23);
-    await until(phone, text("Next ball on the clock."));
-  }
-  await until(board, text("6 shots taken"));
+  await until(board, text("3 shots taken"));
   await until(board, text("BUCKET BLITZ COMPLETE"), 30000);
   await android("location.reload()");
   await until(
@@ -330,7 +347,6 @@ try {
   assert.deepEqual(plays[0], plays[1]);
   await until(phone, text("Tap the spots in order"));
   for (const label of plays[0]) await phone.tap(label);
-  await phone(click("Lock play"));
   await until(phone, text("Play locked"));
   assert.equal(
     await phone(
@@ -342,7 +358,6 @@ try {
   const secondPlay = await watch(phone, 7);
   await until(phone, text("Tap the spots in order"));
   for (const label of secondPlay) await phone.tap(label);
-  await phone(click("Lock play"));
   await until(phone, text("Play locked"));
   await until(
     board,
@@ -362,16 +377,16 @@ try {
     false,
   );
   assert.equal(await phone("window.failedFinalReads"), 3);
-  await phone(click("Reconnect"));
+  await until(phone, text("Your private reward reference"), 9000);
   await until(phone, text("Your private reward reference"));
   assert.ok(await phone(text("12/12 remembered")));
   assert.equal(await android(text("Your private reward reference")), false);
   assert.equal(await board(text("Your private reward reference")), false);
   assert.ok(await board(text("Phone Champion")));
   assert.deepEqual(runtimeErrors, []);
-  assert.ok(shotStatuses.filter((status) => status === 200).length >= 6);
+  assert.ok(shotStatuses.filter((status) => status === 200).length >= 4);
   console.log(
-    `Quick Rally browser reveal after ${revealMs} ms. Passed both touch viewports, dropped write responses, bounded 503 recovery, and reward privacy.`,
+    `Quick Rally browser reveal after ${revealMs} ms. Second touch shot released after ${releaseIntervalMs} ms with two active flights and two pending writes. Passed dropped writes, automatic 503 recovery, and reward privacy.`,
   );
 } finally {
   for (const browserContextId of contexts)

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
 import { positions } from "../src/competition/clutch-time.ts";
@@ -13,6 +14,7 @@ async function run(count) {
     votes: [],
     finalReads: [],
     plays: [],
+    shots: [],
   };
   async function call(
     path,
@@ -69,23 +71,33 @@ async function run(count) {
   const opening = Date.parse(opened.stageEndsAt);
   const started = Date.parse(opened.serverNow);
   await wait(Math.max(0, opening - Date.now() + 250));
-  const shots = await Promise.all(players.map(get));
-  await Promise.all(
-    shots.map((state, index) => {
-      const { ordinal, id, hoop } = state.participant.attempt;
-      return act("shot", players[index], {
-        attemptId: id,
-        ordinal,
-        directionX: 0,
-        directionY: 1,
-        power: index === 0 ? (hoop.depth - 0.05) / 1.375 : 0.2,
-      });
-    }),
-  );
-  const [live] = await Promise.all([
-    query((state) => state.stage === "takesSubmit"),
-    act("take", players[0], { text: "A turtle in a hat" }, 409),
-  ]);
+  const bucket = await get();
+  const hoop = bucket.bucket.continuousHoop;
+  await act("take", players[0], { text: "A turtle in a hat" }, 409);
+  const bursts = 12;
+  for (let burst = 0; burst < bursts; burst++) {
+    await wait(Math.max(0, opening + 450 + 4400 * burst - Date.now()));
+    await Promise.all(
+      players.flatMap((cookie, index) =>
+        [0, 1].map(() =>
+          act(
+            "shot",
+            cookie,
+            {
+              shotId: randomUUID(),
+              directionX: 0,
+              directionY: 1,
+              power: index === 0 ? (hoop.depth - 0.05) / 1.375 : 0.2,
+            },
+            200,
+            "shots",
+          ),
+        ),
+      ),
+    );
+  }
+  assert.equal((await get()).bucket.completedAttempts, bursts * 2 * count);
+  const live = await query((state) => state.stage === "takesSubmit");
   await act("take", players[0], { text: " " }, 400);
   await act("take", players[0], { text: "a".repeat(121) }, 400);
   await act("take", players[0], { text: "f.u.c.k" }, 422, "moderateAndSubmit");
@@ -257,6 +269,7 @@ async function run(count) {
       registered: players.length,
       submissions: responses.length,
       acceptedPlays: 3 * count,
+      acceptedShots: 2 * bursts * count,
       votes: voting.takes.votes,
       exposures: [Math.min(...exposures), Math.max(...exposures)],
       completedExposures: exposures.reduce((a, b) => a + b, 0),

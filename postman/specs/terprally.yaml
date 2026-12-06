@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: TerpRally Sessions API
-  version: 0.7.1
+  version: 0.8.0
 servers:
   - url: http://localhost:3000
 paths:
@@ -144,7 +144,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Code" }]
     post:
       operationId: shootBucketBlitz
-      description: The server scores each valid gesture received before the round deadline, including a shot still animating when time expires. Championship mode accepts one shot per scheduled window. An identical replay returns 200 even after that window closes. Conflicting replays and new out-of-window shots return 409. Include the ordinal for timed rounds and championship mode.
+      description: Continuous rounds accept independently identified gestures until the database deadline. Identical retries replay the persisted result and conflicting retries return 409. The server scores each shot and applies a rolling rate limit. Archived rounds retain their original submit format.
       security: [{ participant: [] }]
       requestBody:
         required: true
@@ -152,15 +152,19 @@ paths:
           application/json:
             schema:
               type: object
-              required: [attemptId, directionX, directionY, power]
+              required: [directionX, directionY, power]
+              oneOf:
+                - required: [shotId]
+                - required: [attemptId]
               properties:
+                shotId: { type: string, format: uuid }
                 attemptId: { type: string, pattern: "^[a-f0-9]{64}$" }
                 ordinal:
                   {
                     type: integer,
                     minimum: 0,
                     maximum: 2147483647,
-                    description: Zero-based shot number. Required for timed rounds.,
+                    description: Zero-based shot number for archived timed rounds.,
                   }
                 directionX:
                   {
@@ -178,11 +182,19 @@ paths:
                   }
                 power: { type: number, minimum: 0.12, maximum: 1 }
       responses:
-        "200": { $ref: "#/components/responses/Snapshot" }
+        "200":
+          description: Continuous rounds return the accepted shot and personal totals. Archived rounds return a snapshot.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/SessionState"
+                  - $ref: "#/components/schemas/ContinuousShotReceipt"
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
         default: { $ref: "#/components/responses/Error" }
   /api/sessions/{code}/play:
     parameters: [{ $ref: "#/components/parameters/Code" }]
@@ -340,6 +352,15 @@ components:
             properties:
               error: { type: string }
   schemas:
+    ContinuousShotReceipt:
+      type: object
+      required: [shotId, made, precision, baskets, shots]
+      properties:
+        shotId: { type: string, format: uuid }
+        made: { type: boolean }
+        precision: { type: integer, minimum: 0, maximum: 1000 }
+        baskets: { type: integer, minimum: 0 }
+        shots: { type: integer, minimum: 0 }
     SessionState:
       oneOf:
         - $ref: "#/components/schemas/ArcadeSession"
@@ -539,6 +560,15 @@ components:
               properties:
                 ordinal: { type: integer, minimum: 0 }
                 endsAt: { type: string, format: date-time }
+            continuousHoop:
+              type: object
+              required: [x, y, radius, depth]
+              properties:
+                x: { type: number }
+                y: { type: number }
+                depth: { type: number }
+                radius: { type: number }
+                ballClearance: { type: boolean }
             totalAttempts:
               {
                 type: integer,

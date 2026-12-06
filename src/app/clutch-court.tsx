@@ -19,6 +19,7 @@ export function ClutchCourt({
 }) {
   const id = useId();
   const [chosen, setChosen] = useState<PositionId[]>([]);
+  const input = useRef<PositionId[]>([]);
   const [saving, setSaving] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const inFlight = useRef(false);
@@ -50,18 +51,18 @@ export function ClutchCourt({
     !locked &&
     now < Date.parse(play.endsAt);
 
-  async function lock() {
+  async function lock(sequence: PositionId[]) {
     if (
       !submit ||
       !canPlay ||
       inFlight.current ||
-      chosen.length !== play.length
+      sequence.length !== play.length
     )
       return;
     inFlight.current = true;
     setSaving(true);
     try {
-      if (await submit(play.ordinal, chosen)) setAccepted(true);
+      if (await submit(play.ordinal, sequence)) setAccepted(true);
     } finally {
       inFlight.current = false;
       setSaving(false);
@@ -226,10 +227,16 @@ export function ClutchCourt({
                 className={`court-spot${active === position.id ? " lit" : ""}${selection >= 0 ? " selected" : ""}`}
                 style={{ left: `${position.x}%`, top: `${position.y}%` }}
                 onClick={() => {
-                  if (!canPlay || inFlight.current) return;
-                  setChosen((previous) =>
-                    [...previous, position.id].slice(0, play.length),
-                  );
+                  if (
+                    !canPlay ||
+                    inFlight.current ||
+                    input.current.length >= play.length
+                  )
+                    return;
+                  const sequence = [...input.current, position.id];
+                  input.current = sequence;
+                  setChosen(sequence);
+                  if (sequence.length === play.length) void lock(sequence);
                 }}
               >
                 {active === position.id ? (
@@ -261,18 +268,22 @@ export function ClutchCourt({
               <div>
                 <button
                   type="button"
-                  onClick={() => setChosen(chosen.slice(0, -1))}
+                  onClick={() => {
+                    input.current = input.current.slice(0, -1);
+                    setChosen(input.current);
+                  }}
                   disabled={saving || chosen.length === 0}
                 >
                   Undo
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void lock()}
-                  disabled={saving || chosen.length !== play.length}
-                >
-                  Lock play
-                </button>
+                {chosen.length === play.length && !saving && (
+                  <button
+                    type="button"
+                    onClick={() => void lock(input.current)}
+                  >
+                    Retry play
+                  </button>
+                )}
               </div>
             )}
           </div>

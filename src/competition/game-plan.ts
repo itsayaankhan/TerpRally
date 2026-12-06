@@ -8,7 +8,7 @@ export interface BucketBlitzRound {
   seconds: number;
   attempts: Hoop[];
   /** Older frozen plans have a fixed attempt pool. */
-  scoring?: "timed" | "championship";
+  scoring?: "timed" | "championship" | "continuous";
 }
 
 // The ordered plan can carry other round types as those games are implemented.
@@ -77,5 +77,14 @@ export function shotSlot(
   return {
     ordinal,
     endsAt: new Date(startsAt + duration * (ordinal + 1)).toISOString(),
+  };
+}
+
+export function continuousBucketRound(mode: Mode): BucketBlitzRound {
+  return {
+    game: "bucketBlitz",
+    seconds: mode === "standard" ? 60 : 25,
+    scoring: "continuous",
+    attempts: [demoBucketRound().attempts[0]],
   };
 }

@@ -4,11 +4,20 @@ import Image from "next/image";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
-import type { SessionState, ShotRequest } from "@/competition/contracts";
+import type {
+  ContinuousShotReceipt,
+  ContinuousShotRequest,
+  SessionState,
+  ShotRequest,
+} from "@/competition/contracts";
 import type { PositionId } from "@/competition/clutch-time";
 import { ClutchCourt } from "./clutch-court";
 import { ArcadeShell } from "./arcade-shell";
-import { BucketBoard, BucketCourt } from "./bucket-court";
+import {
+  BucketBoard,
+  BucketCourt,
+  ContinuousBucketCourt,
+} from "./bucket-court";
 import { Brand } from "./brand";
 import { post, requestData, RequestError } from "./session-client";
 
@@ -62,6 +71,7 @@ export default function LobbyScreen({
     });
     setTick(receivedAt);
     setConnectionError("");
+    setPollPaused(false);
   }, []);
 
   useEffect(() => {
@@ -97,7 +107,7 @@ export default function LobbyScreen({
             (failures >= 3 ||
               (cause instanceof RequestError && cause.status === 404))
           ) {
-            finished = true;
+            finished = cause instanceof RequestError && cause.status === 404;
             setPollPaused(true);
           }
           setConnectionError(
@@ -110,7 +120,7 @@ export default function LobbyScreen({
           poll = setTimeout(
             refresh,
             failures
-              ? failures * 750
+              ? Math.min(6000, failures * 750)
               : document.hidden
                 ? 2000
                 : 425 + Math.random() * 275,
@@ -236,6 +246,24 @@ export default function LobbyScreen({
               : "Shot confirmation interrupted.",
           );
       }
+    }
+  }
+
+  async function submitShot(
+    shot: ContinuousShotRequest,
+  ): Promise<ContinuousShotReceipt> {
+    const payload = { ...post(shot), keepalive: true };
+    try {
+      return await requestData<ContinuousShotReceipt>(`${path}/shot`, {
+        ...payload,
+        timeoutMs: 1600,
+      });
+    } catch (error) {
+      if (error instanceof RequestError && error.status < 500) throw error;
+      return requestData<ContinuousShotReceipt>(`${path}/shot`, {
+        ...payload,
+        timeoutMs: 2300,
+      });
     }
   }
 
@@ -447,6 +475,19 @@ export default function LobbyScreen({
       >
         {board ? (
           <BucketBoard activity={arcade.bucket} />
+        ) : arcade.participant && arcade.bucket.continuousHoop ? (
+          <ContinuousBucketCourt
+            player={arcade.participant}
+            hoop={arcade.bucket.continuousHoop}
+            deadline={
+              latest && arcade.stageEndsAt
+                ? latest.receivedAt +
+                  Date.parse(arcade.stageEndsAt) -
+                  Date.parse(arcade.serverNow)
+                : 0
+            }
+            submit={submitShot}
+          />
         ) : arcade.participant ? (
           <BucketCourt
             player={arcade.participant}
@@ -666,7 +707,7 @@ export default function LobbyScreen({
                       <p>
                         {arcade.fullRally
                           ? "Basketball, creativity and memory count for 40%, 30% and 30%. Submit a take and an assigned vote when available. If crowd coverage is too low, only the objective games count."
-                          : "Baskets out of five and correct passes out of the scheduled total are weighted four to three."}
+                          : "Basketball and memory are weighted four to three. Play both to qualify."}
                         {
                           " Ties go to combined objective performance, more baskets, more perfect plays, then better made-shot precision. A secure draw resolves any remaining tie."
                         }

@@ -100,6 +100,18 @@ export interface ShotRequest extends ShotInput {
   ordinal?: number;
 }
 
+export interface ContinuousShotRequest extends ShotInput {
+  shotId: string;
+}
+
+export interface ContinuousShotReceipt {
+  shotId: string;
+  made: boolean;
+  precision: number;
+  baskets: number;
+  shots: number;
+}
+
 export interface BucketShot {
   id: string;
   ordinal: number;
@@ -169,6 +181,7 @@ export interface ArcadeSessionState {
   roundIndex: number | null;
   bucket: {
     totalAttempts: number | null;
+    continuousHoop?: Hoop;
     slot?: { ordinal: number; endsAt: string };
     completedAttempts: number;
     baskets: number;

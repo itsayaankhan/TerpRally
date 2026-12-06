@@ -2,6 +2,8 @@ import "server-only";
 import { evaluateShot } from "@/competition/bucket-blitz";
 import type {
   ArcadeSessionState,
+  ContinuousShotRequest,
+  ContinuousShotReceipt,
   Mode,
   ShotRequest,
 } from "@/competition/contracts";
@@ -12,6 +14,7 @@ import { takesPlan, takesSnapshot } from "./takes";
 import { safeDisplayName } from "./moderation";
 import { database } from "./db";
 import { digest } from "./presenter";
+import { SessionStateError } from "./session-errors";
 
 export interface SessionRow {
   id: string;
@@ -43,12 +46,28 @@ export async function bucketSnapshot(
   token?: string,
   operator = false,
 ): Promise<ArcadeSessionState> {
-  const db = await database();
   const phase = gamePhase(
     session.starts_at?.getTime() ?? null,
     session.server_now.getTime(),
     plan,
   );
+  try {
+    return await buildSnapshot(code, session, plan, phase, token, operator);
+  } catch (error) {
+    if (error instanceof SessionStateError) throw error;
+    throw new SessionStateError(session.id, phase.stage, "snapshot", error);
+  }
+}
+
+async function buildSnapshot(
+  code: string,
+  session: SessionRow,
+  plan: GamePlan,
+  phase: ReturnType<typeof gamePhase<GamePlan[number]["game"]>>,
+  token?: string,
+  operator = false,
+): Promise<ArcadeSessionState> {
+  const db = await database();
   const memory = clutchPlan(plan, session.starts_at?.getTime() ?? 0);
   const clutch =
     memory && phase.stage === "clutchTime"
@@ -80,19 +99,28 @@ export async function bucketSnapshot(
   let creativeScored = session.creative_scored;
   const finished = phase.stage === "results";
   if (finished && !session.finalized_at) {
-    const [result] = await db.query<{ ok: boolean }>(
-      "select rally.finalize_bucket($1) as ok",
-      [session.id],
-    );
-    if (creative && result.ok) {
-      const [scored] = await db.query<{ creative_scored: boolean }>(
-        "select creative_scored from rally.sessions where id = $1",
+    try {
+      const [result] = await db.query<{ ok: boolean }>(
+        "select rally.finalize_bucket($1) as ok",
         [session.id],
       );
-      creativeScored = scored.creative_scored;
+      if (creative && result.ok) {
+        const [scored] = await db.query<{ creative_scored: boolean }>(
+          "select creative_scored from rally.sessions where id = $1",
+          [session.id],
+        );
+        creativeScored = scored.creative_scored;
+      }
+      if (!result.ok)
+        throw new Error("Bucket Blitz finalization did not complete.");
+    } catch (error) {
+      throw new SessionStateError(
+        session.id,
+        phase.stage,
+        "finalization",
+        error,
+      );
     }
-    if (!result.ok)
-      throw new Error("Bucket Blitz finalization did not complete.");
   }
 
   const [activity] = await db.query<{
@@ -130,6 +158,8 @@ export async function bucketSnapshot(
       )
     : [];
   const round = plan[0];
+  const continuous = round.scoring === "continuous";
+  const championship = continuous || round.scoring === "championship";
   const slot =
     phase.stage === "bucketBlitz" && session.starts_at
       ? shotSlot(
@@ -140,6 +170,7 @@ export async function bucketSnapshot(
       : null;
   const nextOrdinal = slot?.ordinal ?? player?.attempts ?? 0;
   const hoop =
+    !continuous &&
     phase.stage === "bucketBlitz" &&
     player &&
     (!slot || (player.ordinal ?? -1) < slot.ordinal)
@@ -207,7 +238,7 @@ export async function bucketSnapshot(
     format: "arcade",
     ...(creative ? { fullRally: true } : {}),
     ...(takes ? { takes } : {}),
-    ...(round.scoring === "championship" ? { championshipDemo: true } : {}),
+    ...(championship ? { championshipDemo: true } : {}),
     session: {
       id: session.id,
       code,
@@ -261,13 +292,16 @@ export async function bucketSnapshot(
         ? null
         : {
             totalAttempts:
-              round.scoring === "timed" ? null : round.attempts.length,
+              continuous || round.scoring === "timed"
+                ? null
+                : round.attempts.length,
+            ...(continuous ? { continuousHoop: round.attempts[0] } : {}),
             completedAttempts: activity.attempts,
             ...(slot ? { slot } : {}),
             baskets: activity.baskets,
           },
     clutch,
-    ...(finished && session.starts_at && round.scoring === "championship"
+    ...(finished && session.starts_at && championship
       ? {
           championship: {
             revealAt: new Date(
@@ -327,6 +361,7 @@ export async function saveBucketShot(
   if (!session?.game_plan) return "missing";
   if (!session.joined) return "not_joined";
   const round = session.game_plan[0];
+  if (round.scoring === "continuous") return "invalid";
   const ordinal =
     shot.ordinal ??
     (round.scoring === "timed"
@@ -354,4 +389,35 @@ export async function saveBucketShot(
     ],
   );
   return result.outcome;
+}
+
+export async function saveContinuousShot(
+  code: string,
+  token: string,
+  shot: ContinuousShotRequest,
+) {
+  const db = await database();
+  const [session] = await db.query<{ id: string; game_plan: GamePlan | null }>(
+    "select id, game_plan from rally.sessions where join_code = $1",
+    [code],
+  );
+  if (!session) return "missing";
+  const round = session.game_plan?.[0];
+  const hoop = round?.scoring === "continuous" ? round.attempts[0] : null;
+  if (!hoop) return "invalid";
+  const { made, precision } = evaluateShot(shot, hoop);
+  const [receipt] = await db.query<
+    Omit<ContinuousShotReceipt, "shotId"> & { outcome: string }
+  >("select * from rally.save_continuous_shot($1,$2,$3,$4,$5,$6,$7,$8)", [
+    session.id,
+    digest(token),
+    shot.shotId,
+    shot.directionX,
+    shot.directionY,
+    shot.power,
+    made,
+    precision,
+  ]);
+  const { outcome, ...result } = receipt;
+  return outcome === "ok" ? { shotId: shot.shotId, ...result } : outcome;
 }
