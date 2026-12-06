@@ -8,3 +8,11 @@ export async function GET(
   const { code } = await context.params;
   return handleSession(request, code, "read");
 }
+
+export async function DELETE(
+  request: NextRequest,
+  context: RouteContext<"/api/sessions/[code]">,
+) {
+  const { code } = await context.params;
+  return handleSession(request, code, "cancel");
+}

@@ -13,7 +13,11 @@ import { bucketSnapshot, saveBucketShot, type SessionRow } from "./bucket";
 import { isShotInput } from "@/competition/bucket-blitz";
 import { saveClutchPlay } from "./clutch";
 import { clutchRound, isReproduction } from "@/competition/clutch-time";
-import { bucketRound, type GamePlan } from "@/competition/game-plan";
+import {
+  bucketRound,
+  demoBucketRound,
+  type GamePlan,
+} from "@/competition/game-plan";
 
 const cookieName = "terprally_player";
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -51,15 +55,17 @@ async function json(
 async function snapshot(
   code: string,
   token?: string,
-): Promise<SessionState | null> {
+  operator = false,
+): Promise<SessionState | "cancelled" | null> {
   const db = await database();
   const [session] = await db.query<SessionRow & Record<string, unknown>>(
     `select *, clock_timestamp() as server_now from rally.sessions where join_code = $1`,
     [code],
   );
   if (!session) return null;
+  if (session.cancelled_at) return "cancelled";
   if (session.game_plan)
-    return bucketSnapshot(code, session, session.game_plan, token);
+    return bucketSnapshot(code, session, session.game_plan, token, operator);
 
   const phase = getPhaseOne(
     session.starts_at?.getTime() ?? null,
@@ -190,9 +196,9 @@ export async function createSession(request: NextRequest) {
       return fail("Enter an event title with 2–80 visible characters.", 400);
 
     const plan: GamePlan = [
-      bucketRound(mode),
-      { game: "transition", seconds: 5 },
-      clutchRound(mode === "standard", randomInt),
+      mode === "accelerated" ? demoBucketRound() : bucketRound(mode),
+      { game: "transition", seconds: mode === "accelerated" ? 6 : 5 },
+      clutchRound(mode === "standard", randomInt, mode === "accelerated"),
     ];
     const db = await database();
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -241,7 +247,8 @@ export async function createSession(request: NextRequest) {
   }
 }
 
-type SessionAction = "read" | "join" | "answer" | "start" | "shot" | "play";
+type SessionAction =
+  "read" | "join" | "answer" | "start" | "shot" | "play" | "cancel";
 
 export async function handleSession(
   request: NextRequest,
@@ -250,13 +257,36 @@ export async function handleSession(
 ) {
   const code = normalizeJoinCode(rawCode);
   try {
-    if (action === "start" && !authorized(request))
+    if ((action === "start" || action === "cancel") && !authorized(request))
       return fail("Operator authorization required.", 401);
     if (!isJoinCode(code)) return fail("Session not found.", 404);
 
+    if (action === "cancel") {
+      const db = await database();
+      const [cancelled] = await db.query<{ id: string }>(
+        `update rally.sessions set cancelled_at = coalesce(cancelled_at, clock_timestamp())
+         where join_code = $1 and game_plan is not null and finalized_at is null
+         and (starts_at is null or clock_timestamp() < starts_at + make_interval(secs => (
+           select sum((phase->>'seconds')::int)::int from jsonb_array_elements(game_plan) phase
+         )))
+         returning id`,
+        [code],
+      );
+      return cancelled
+        ? respond({ cancelled: true })
+        : fail("Only an unfinished arcade session can be cancelled.", 409);
+    }
+
     const publicView =
       action === "start" ||
-      request.nextUrl.searchParams.get("view") === "board";
+      ["board", "operator"].includes(
+        request.nextUrl.searchParams.get("view") ?? "",
+      );
+    if (
+      request.nextUrl.searchParams.get("view") === "operator" &&
+      !authorized(request)
+    )
+      return fail("Operator authorization required.", 401);
     const existing = publicView ? undefined : identity(request);
     const token =
       action === "read" && !publicView
@@ -395,7 +425,7 @@ export async function handleSession(
         await db.query(
           `update rally.sessions
            set starts_at = date_trunc('milliseconds', clock_timestamp()) + make_interval(secs => countdown_seconds)
-           where join_code = $1 and starts_at is null`,
+           where join_code = $1 and starts_at is null and cancelled_at is null`,
           [code],
         );
       } else {
@@ -403,8 +433,16 @@ export async function handleSession(
       }
     }
 
-    const state = await snapshot(code, token);
+    const state = await snapshot(
+      code,
+      token,
+      action === "read" &&
+        request.nextUrl.searchParams.get("view") === "operator" &&
+        authorized(request),
+    );
     if (!state) return fail("Session not found.", 404);
+    if (state === "cancelled")
+      return fail("The operator ended this session.", 410);
     const response = respond(state);
     if (action === "read" && token && !existing) {
       response.cookies.set(cookieName, token, {

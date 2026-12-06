@@ -5,7 +5,7 @@ import type {
   Mode,
   ShotRequest,
 } from "@/competition/contracts";
-import { bucketHoop, type GamePlan } from "@/competition/game-plan";
+import { bucketHoop, shotSlot, type GamePlan } from "@/competition/game-plan";
 import { gamePhase } from "@/competition/timeline";
 import { clutchPlan, clutchSnapshot } from "./clutch";
 import { database } from "./db";
@@ -21,6 +21,7 @@ export interface SessionRow {
   mode: Mode;
   starts_at: Date | null;
   finalized_at: Date | null;
+  cancelled_at: Date | null;
   server_now: Date;
   trivia_seconds: number;
   event_title: string | null;
@@ -36,6 +37,7 @@ export async function bucketSnapshot(
   session: SessionRow,
   plan: GamePlan,
   token?: string,
+  operator = false,
 ): Promise<ArcadeSessionState> {
   const db = await database();
   const phase = gamePhase(
@@ -104,9 +106,20 @@ export async function bucketSnapshot(
       )
     : [];
   const round = plan[0];
+  const slot =
+    phase.stage === "bucketBlitz" && session.starts_at
+      ? shotSlot(
+          round,
+          session.starts_at.getTime(),
+          session.server_now.getTime(),
+        )
+      : null;
+  const nextOrdinal = slot?.ordinal ?? player?.attempts ?? 0;
   const hoop =
-    phase.stage === "bucketBlitz" && player
-      ? bucketHoop(round, player.attempts)
+    phase.stage === "bucketBlitz" &&
+    player &&
+    (!slot || (player.ordinal ?? -1) < slot.ordinal)
+      ? bucketHoop(round, nextOrdinal)
       : undefined;
   const results = finished
     ? await db.query<{
@@ -118,15 +131,21 @@ export async function bucketSnapshot(
         correctPositions: number;
         perfectSequences: number;
         attemptedSequences: number;
+        rank: number | null;
+        performance: number | null;
+        rewardReference: string | null;
       }>(
         `select p.display_name as "displayName", score.points as baskets,
        count(s.ordinal)::int as "completedAttempts", coalesce(sum(s.precision), 0)::int as "precisionTotal",
        p.identity_hash = $2 as yours,
        memory.correct as "correctPositions", memory.perfect as "perfectSequences",
-       memory.attempted as "attemptedSequences"
+       memory.attempted as "attemptedSequences",
+       championship.rank, championship.numerator::float8 / championship.denominator as performance,
+       case when $4::boolean or p.identity_hash = $2 then championship.reward_reference end as "rewardReference"
        from rally.scores score
        join rally.session_participants p on p.id = score.participant_id
        left join rally.bucket_shots s on s.participant_id = p.id
+       left join rally.championship_results championship on championship.session_id = p.session_id and championship.participant_id = p.id
        cross join lateral (
          select coalesce(sum(c.correct_prefix), 0)::int as correct,
            (count(*) filter (where c.correct_prefix = jsonb_array_length(c.positions)))::int as perfect,
@@ -134,17 +153,19 @@ export async function bucketSnapshot(
          from rally.clutch_submissions c where c.participant_id = p.id
        ) memory
        where score.session_id = $1
-       group by p.id, score.points, memory.correct, memory.perfect, memory.attempted
-       order by case when $3::boolean then 0 else score.points end desc, p.display_name, p.id`,
+       group by p.id, score.points, championship.session_id, championship.participant_id, memory.correct, memory.perfect, memory.attempted
+       order by championship.rank nulls last, case when $3::boolean then 0 else score.points end desc, p.display_name, p.id`,
         [
           session.id,
           token ? digest(token) : "",
           Boolean(memory && round.scoring !== "timed"),
+          operator,
         ],
       )
     : null;
   return {
     format: "arcade",
+    ...(round.scoring === "championship" ? { championshipDemo: true } : {}),
     session: {
       id: session.id,
       code,
@@ -175,8 +196,8 @@ export async function bucketSnapshot(
             baskets: player.baskets,
             attempt: hoop
               ? {
-                  id: attemptId(session.id, token, player.attempts),
-                  ordinal: player.attempts,
+                  id: attemptId(session.id, token, nextOrdinal),
+                  ordinal: nextOrdinal,
                   hoop,
                 }
               : null,
@@ -200,24 +221,44 @@ export async function bucketSnapshot(
             totalAttempts:
               round.scoring === "timed" ? null : round.attempts.length,
             completedAttempts: activity.attempts,
+            ...(slot ? { slot } : {}),
             baskets: activity.baskets,
           },
     clutch,
+    ...(finished && session.starts_at && round.scoring === "championship"
+      ? {
+          championship: {
+            revealAt: new Date(
+              session.starts_at.getTime() +
+                plan.reduce((seconds, stage) => seconds + stage.seconds, 0) *
+                  1000 +
+                4000,
+            ).toISOString(),
+            winner: results?.find((row) => row.rank === 1)?.displayName ?? null,
+            rewardReference:
+              results?.find((row) => row.rank === 1)?.rewardReference ?? null,
+          },
+        }
+      : {}),
     clutchTotalPositions,
     results:
-      results?.map(
-        ({
-          correctPositions,
-          perfectSequences,
-          attemptedSequences,
-          ...result
-        }) => ({
-          ...result,
-          clutch: memory
-            ? { correctPositions, perfectSequences, attemptedSequences }
-            : null,
-        }),
-      ) ?? null,
+      results?.map((row) => ({
+        displayName: row.displayName,
+        baskets: row.baskets,
+        completedAttempts: row.completedAttempts,
+        precisionTotal: row.precisionTotal,
+        yours: row.yours,
+        ...(row.rank !== null && row.performance !== null
+          ? { rank: row.rank, performance: row.performance }
+          : {}),
+        clutch: memory
+          ? {
+              correctPositions: row.correctPositions,
+              perfectSequences: row.perfectSequences,
+              attemptedSequences: row.attemptedSequences,
+            }
+          : null,
+      })) ?? null,
   };
 }
 

@@ -48,8 +48,8 @@ export default function Presenter() {
     async function refresh() {
       try {
         const next = await requestData<SessionState>(
-          `/api/sessions/${code}?view=board`,
-          { signal: controller.signal },
+          `/api/sessions/${code}?view=operator`,
+          { headers, signal: controller.signal },
         );
         if (!controller.signal.aborted)
           setState((current) =>
@@ -199,7 +199,7 @@ export default function Presenter() {
             <label>
               Timing profile
               <select name="mode" defaultValue={demonstration.mode}>
-                <option value="accelerated">Accelerated · 1:09 play</option>
+                <option value="accelerated">Accelerated · 1:05 play</option>
                 <option value="standard">Standard · 2:05 play</option>
               </select>
             </label>
@@ -277,6 +277,28 @@ export default function Presenter() {
               taken
             </p>
           )}
+          {active?.format === "arcade" && active.stage !== "results" && (
+            <div className="join-fields">
+              <button
+                disabled={pending}
+                onClick={() => {
+                  if (!window.confirm("End this session for every player?"))
+                    return;
+                  void operate(async () => {
+                    await requestData(`/api/sessions/${code}`, {
+                      method: "DELETE",
+                      headers,
+                    });
+                    localStorage.removeItem(activeKey);
+                    setState(undefined);
+                    setCode("");
+                  });
+                }}
+              >
+                Cancel session
+              </button>
+            </div>
+          )}
           {active?.stage === "transition" && (
             <p className="notice">Clutch Time starts next.</p>
           )}
@@ -290,6 +312,13 @@ export default function Presenter() {
             <p className="notice" role="status">
               Halftime scheduled.
             </p>
+          )}
+          {active?.format === "arcade" && active.championship?.winner && (
+            <section className="notice">
+              <strong>Winner · {active.championship.winner}</strong>
+              <p>{active.session.event.reward}</p>
+              <code>{active.championship.rewardReference}</code>
+            </section>
           )}
           {active?.format === "arcade" && active.results && (
             <div className="notice">

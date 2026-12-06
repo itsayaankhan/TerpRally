@@ -26,8 +26,9 @@ export interface ClutchRound {
 export function clutchRound(
   standard: boolean,
   choose: (max: number) => number,
+  demo = false,
 ): ClutchRound {
-  const lengths = standard ? [4, 5, 6] : [3, 4];
+  const lengths = standard ? [4, 5, 6] : demo ? [4, 6] : [3, 4];
   const slotMs = standard ? 20_000 : 17_000;
   return {
     game: "clutchTime",
@@ -45,7 +46,7 @@ export function clutchRound(
     slotMs,
     prepareMs: 1300,
     leadMs: 1150,
-    cueMs: 950,
+    cueMs: demo ? 750 : 950,
     settleMs: 650,
   };
 }

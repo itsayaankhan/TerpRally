@@ -144,6 +144,8 @@ export interface ClutchResult {
 
 export interface ArcadeResult extends BucketResult {
   clutch: ClutchResult | null;
+  rank?: number;
+  performance?: number;
 }
 
 export interface ArcadeSessionState {
@@ -157,6 +159,7 @@ export interface ArcadeSessionState {
   roundIndex: number | null;
   bucket: {
     totalAttempts: number | null;
+    slot?: { ordinal: number; endsAt: string };
     completedAttempts: number;
     baskets: number;
   } | null;
@@ -164,6 +167,12 @@ export interface ArcadeSessionState {
   clutch: ClutchState | null;
   clutchTotalPositions: number | null;
   results: ArcadeResult[] | null;
+  championshipDemo?: true;
+  championship?: {
+    winner: string | null;
+    revealAt: string;
+    rewardReference: string | null;
+  };
 }
 
 export type SessionState = LegacySessionState | ArcadeSessionState;

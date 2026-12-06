@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: TerpRally Sessions API
-  version: 0.5.0
+  version: 0.6.0
 servers:
   - url: http://localhost:3000
 paths:
@@ -61,14 +61,33 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Code" }]
     get:
       operationId: getSession
-      description: The default view issues an HTTP-only identity cookie when absent. The board view always returns public data.
+      description: The default view issues an HTTP-only identity cookie when absent. The board view returns public data. The operator view requires presenter credentials and includes the awarded reward reference after finalization.
       parameters:
         - in: query
           name: view
-          schema: { type: string, enum: [board] }
+          schema: { type: string, enum: [board, operator] }
       responses:
         "200": { $ref: "#/components/responses/Snapshot" }
         default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: cancelArcadeSession
+      description: Cancels an unfinished arcade session. Subsequent reads return 410.
+      security:
+        - operatorToken: []
+        - operatorSession: []
+          operatorHeader: []
+      responses:
+        "200":
+          description: The session was cancelled.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cancelled]
+                properties:
+                  cancelled: { type: boolean, enum: [true] }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /api/sessions/{code}/join:
     parameters: [{ $ref: "#/components/parameters/Code" }]
     post:
@@ -124,7 +143,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Code" }]
     post:
       operationId: shootBucketBlitz
-      description: The server scores each valid gesture received before the round deadline, including a shot still animating when time expires. Duplicate or out-of-window submissions return 409. Timed rounds require the ordinal alongside the attempt ID.
+      description: The server scores each valid gesture received before the round deadline, including a shot still animating when time expires. Championship mode accepts one shot per scheduled window. An identical replay returns 200 even after that window closes. Conflicting replays and new out-of-window shots return 409. Include the ordinal for timed rounds and championship mode.
       security: [{ participant: [] }]
       requestBody:
         required: true
@@ -363,11 +382,26 @@ components:
               type: array
               nullable: true
               items: { $ref: "#/components/schemas/CourtPosition" }
+        championshipDemo: { type: boolean, enum: [true] }
+        championship:
+          type: object
+          description: Finalized championship outcome. The reference is available only to the winning browser and authorized operator.
+          required: [winner, rewardReference, revealAt]
+          properties:
+            revealAt: { type: string, format: date-time }
+            winner: { type: string, nullable: true }
+            rewardReference: { type: string, format: uuid, nullable: true }
         bucket:
           type: object
           nullable: true
           required: [totalAttempts, completedAttempts, baskets]
           properties:
+            slot:
+              type: object
+              required: [ordinal, endsAt]
+              properties:
+                ordinal: { type: integer, minimum: 0 }
+                endsAt: { type: string, format: date-time }
             totalAttempts:
               {
                 type: integer,
@@ -391,6 +425,19 @@ components:
                 clutch,
               ]
             properties:
+              rank:
+                {
+                  type: integer,
+                  minimum: 1,
+                  description: Present for eligible championship participants.,
+                }
+              performance:
+                {
+                  type: number,
+                  minimum: 0,
+                  maximum: 1,
+                  description: Normalized championship performance.,
+                }
               displayName: { type: string }
               baskets: { type: integer, minimum: 0 }
               completedAttempts: { type: integer, minimum: 0 }

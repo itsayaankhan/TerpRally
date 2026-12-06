@@ -6,7 +6,12 @@ import {
   gestureShot,
   isShotInput,
 } from "../src/competition/bucket-blitz.ts";
-import { bucketHoop, bucketRound } from "../src/competition/game-plan.ts";
+import {
+  bucketHoop,
+  bucketRound,
+  demoBucketRound,
+  shotSlot,
+} from "../src/competition/game-plan.ts";
 import { gamePhase } from "../src/competition/timeline.ts";
 
 const round = bucketRound("accelerated");
@@ -104,4 +109,21 @@ test("new geometry distinguishes short, long, left and right misses", () => {
   }
   assert.equal(play(0, 0.27).model, "court");
   assert.deepEqual(play(0, 0.27), play(0, 0.27));
+});
+
+test("the demo gives every participant five independent half-open shot windows", () => {
+  const demo = demoBucketRound();
+  const start = 10000;
+  assert.equal(shotSlot(demo, start, start - 1), null);
+  for (let ordinal = 0; ordinal < 5; ordinal++) {
+    const opening = start + ordinal * 5000;
+    assert.equal(shotSlot(demo, start, opening).ordinal, ordinal);
+    assert.equal(shotSlot(demo, start, opening + 4999).ordinal, ordinal);
+    assert.equal(
+      shotSlot(demo, start, opening).endsAt,
+      new Date(opening + 5000).toISOString(),
+    );
+  }
+  assert.equal(shotSlot(demo, start, start + 25000), null);
+  assert.equal(bucketHoop(demo, 5), undefined);
 });

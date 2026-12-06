@@ -30,8 +30,16 @@ export function ClutchCourt({
       : undefined;
   const prior =
     active && cueIndex > 0 ? play.shownSequence?.[cueIndex - 1] : undefined;
-  const from = prior ? byId.get(prior) : undefined;
-  const to = active ? byId.get(active) : undefined;
+  const from = prior
+    ? byId.get(prior)
+    : chosen.length > 1
+      ? byId.get(chosen.at(-2)!)
+      : undefined;
+  const to = active
+    ? byId.get(active)
+    : chosen.length
+      ? byId.get(chosen.at(-1)!)
+      : undefined;
   const locked = accepted || play.locked;
   const canPlay =
     Boolean(submit) &&
@@ -142,6 +150,33 @@ export function ClutchCourt({
               strokeWidth="3"
               fill="none"
             />
+            <text
+              x="200"
+              y="365"
+              fill="#e9b974"
+              textAnchor="middle"
+              fontSize="13"
+              letterSpacing="4"
+              fontWeight="900"
+            >
+              MARYLAND PLAYBOOK
+            </text>
+            {from && to && (
+              <circle
+                className="play-flight"
+                key={active ? cueIndex : chosen.length}
+                r="8"
+                fill="#ffc464"
+                stroke="#572634"
+                strokeWidth="2"
+              >
+                <animateMotion
+                  dur="0.26s"
+                  fill="freeze"
+                  path={`M${from.x * 4} ${from.y * 4} L${to.x * 4} ${to.y * 4}`}
+                />
+              </circle>
+            )}
             {from && to && (
               <line
                 x1={from.x * 4}

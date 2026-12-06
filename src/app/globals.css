@@ -680,3 +680,115 @@ a:not(.brand) {
     animation: none;
   }
 }
+
+.show-stripe {
+  width: min(67%, 20rem);
+  height: 0.45rem;
+  background: repeating-linear-gradient(
+    125deg,
+    #ffcb62 0 7px,
+    #211820 7px 14px,
+    #a82042 14px 21px,
+    #fff2de 21px 28px
+  );
+  border-radius: 1rem;
+}
+.show-count {
+  font:
+    900 clamp(3rem, 18vw, 8rem)/0.9 Impact,
+    "Arial Narrow",
+    sans-serif;
+  color: #ffcf6b;
+  text-shadow: 0.06em 0.07em #761b37;
+  animation: show-beat 310ms ease-out both;
+}
+.show-kicker,
+.shot-slot {
+  color: #ffd584;
+  font-size: 0.82rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+.champion-reveal {
+  margin-block: 0.75rem;
+  border-block: 2px solid #eab757;
+  padding: clamp(1rem, 4vw, 2.6rem);
+  background: radial-gradient(ellipse at 50% 90%, #751a36, #271521 72%);
+  text-align: center;
+  animation: show-beat 550ms ease-out both;
+}
+.champion-reveal h3 {
+  font:
+    900 clamp(2.4rem, 8vw, 6rem)/1 Impact,
+    "Arial Narrow",
+    sans-serif;
+  overflow-wrap: anywhere;
+  margin-block: 0.25rem 0.6rem;
+}
+.champion-reveal code {
+  overflow-wrap: anywhere;
+  user-select: all;
+  color: #ffd280;
+}
+@keyframes show-beat {
+  from {
+    opacity: 0.15;
+    transform: scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .show-count,
+  .champion-reveal {
+    animation: none;
+  }
+  .clutch-court animateMotion {
+    display: none;
+  }
+}
+
+.demo-rules {
+  margin-block: 0.4rem 0.8rem;
+  max-width: 48ch;
+  color: #ffe6af;
+  font-size: 0.88rem;
+}
+.demo-rules summary {
+  cursor: pointer;
+}
+.demo-rules p {
+  margin-top: 0.35rem;
+}
+.board-fullscreen {
+  float: right;
+  min-height: 2.5rem;
+  padding-inline: 0.8rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid #9d6c54;
+  border-radius: 0.4rem;
+  color: #ffdc94;
+}
+.board-fullscreen + .matchup {
+  clear: both;
+}
+:fullscreen .board-fullscreen {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .clutch-court .play-flight {
+    display: none;
+  }
+}
+
+.podium-results li {
+  padding: clamp(0.55rem, 1.2vw, 1rem);
+  font-size: clamp(1rem, 3vw, 2.25rem);
+  line-height: 1.15;
+  font-weight: 800;
+}
+.podium-results li:first-child {
+  background: #2f1f26;
+  border-color: #b77e47;
+}
+.podium-results li strong {
+  color: #ffcf6b;
+}

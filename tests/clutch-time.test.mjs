@@ -75,3 +75,14 @@ test("round and sequence transitions are half-open and clock-driven", () => {
   assert.equal(clutchPhase(memory, 45000, window.endsAt).ordinal, 1);
   assert.equal(clutchPhase(memory, 45000, 79000), null);
 });
+
+test("the demo playbook advances from four passes to six with time to reproduce", () => {
+  const demo = clutchRound(false, () => 0, true);
+  assert.deepEqual(
+    demo.sequences.map((sequence) => sequence.length),
+    [4, 6],
+  );
+  assert.equal(demo.seconds, 34);
+  const finalWindow = clutchWindow(demo, 0, 1);
+  assert.ok(finalWindow.endsAt - finalWindow.reproduceAt > 8000);
+});

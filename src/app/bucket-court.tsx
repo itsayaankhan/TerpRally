@@ -13,7 +13,6 @@ import {
 import type {
   BucketPlayer,
   ArcadeSessionState,
-  BucketShot,
   ShotRequest,
 } from "@/competition/contracts";
 
@@ -207,6 +206,32 @@ function Court({
           strokeOpacity=".24"
         />
       </g>
+      <g aria-hidden="true">
+        <path d="M0 197h400v16H0z" fill="#3a101e" />
+        <text
+          x="200"
+          y="208"
+          textAnchor="middle"
+          fill="#ffdf8f"
+          fontSize="9"
+          fontWeight="900"
+          letterSpacing="3"
+        >
+          MARYLAND · TERPRALLY
+        </text>
+        <path
+          d="M32 108h59v26H32z M309 108h59v26h-59z"
+          fill="#991939"
+          stroke="#ecbd61"
+          strokeWidth="2"
+        />
+        <path
+          d="M32 121h59m-29-13v26m247-13h59m-29-13v26"
+          stroke="#f5d895"
+          strokeWidth="2"
+          opacity=".8"
+        />
+      </g>
       {point && (
         <ellipse
           cx={point.x * W}
@@ -296,6 +321,7 @@ function normalized(event: PointerEvent<SVGSVGElement>): Point {
 export function BucketCourt({
   player,
   totalAttempts,
+  slot,
   deadline,
   expired,
   onFlightChange,
@@ -303,17 +329,25 @@ export function BucketCourt({
 }: {
   player: BucketPlayer;
   totalAttempts: number | null;
+  slot?: { ordinal: number; endsAt: string };
   deadline: number;
   onFlightChange: (active: boolean) => void;
   expired: boolean;
-  shoot: (shot: ShotRequest) => Promise<BucketShot | undefined>;
+  shoot: (shot: ShotRequest) => Promise<void>;
 }) {
   const [preview, setPreview] = useState<string>();
   const [flight, setFlight] = useState<{ trajectory: Flight; hoop: Hoop }>();
   const [frame, setFrame] = useState(0);
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState<ShotRequest>();
-  const held = useRef<{ pointer: number; from: Point } | null>(null);
+  const [miss, setMiss] = useState<string>();
+  const held = useRef<{
+    pointer: number;
+    from: Point;
+    attemptId: string;
+    width: number;
+    height: number;
+  } | null>(null);
   const attempt = player.attempt;
   const unresolved =
     sent &&
@@ -369,10 +403,18 @@ export function BucketCourt({
 
   function release(event: PointerEvent<SVGSVGElement>) {
     if (held.current?.pointer !== event.pointerId) return;
-    const { from } = held.current;
+    const { from, attemptId, width, height } = held.current;
+    const rect = event.currentTarget.getBoundingClientRect();
     const to = normalized(event);
     clearPointer(event);
-    if (!ready || performance.now() >= deadline) return;
+    if (
+      !ready ||
+      ready.id !== attemptId ||
+      Math.abs(rect.width - width) > 1 ||
+      Math.abs(rect.height - height) > 1 ||
+      performance.now() >= deadline
+    )
+      return;
     const shot = gestureShot(
       to.x - from.x,
       from.y - to.y,
@@ -382,7 +424,21 @@ export function BucketCourt({
     const submission = { ...shot, attemptId: ready.id, ordinal: ready.ordinal };
     setSent(submission);
     setFrame(0);
-    setFlight({ trajectory: evaluateShot(shot, ready.hoop), hoop: ready.hoop });
+    const trajectory = evaluateShot(shot, ready.hoop);
+    if (trajectory.model === "court" && ready.hoop.depth !== undefined) {
+      const lateral = trajectory.targetX - ready.hoop.x;
+      const depth = trajectory.targetDepth - ready.hoop.depth;
+      setMiss(
+        Math.abs(lateral) * 1.75 > Math.abs(depth)
+          ? lateral < 0
+            ? "Wide left"
+            : "Wide right"
+          : depth < 0
+            ? "Short"
+            : "Long",
+      );
+    } else setMiss(undefined);
+    setFlight({ trajectory, hoop: ready.hoop });
     onFlightChange(true);
     void save(submission);
   }
@@ -394,7 +450,11 @@ export function BucketCourt({
           <strong>{player.baskets}</strong>{" "}
           {player.baskets === 1 ? "basket" : "baskets"}
         </span>
-        {totalAttempts === null ? (
+        {slot ? (
+          <strong className="shot-slot">
+            SHOT {slot.ordinal + 1} / {totalAttempts}
+          </strong>
+        ) : totalAttempts === null ? (
           <span>
             {player.completedAttempts}{" "}
             {player.completedAttempts === 1 ? "shot" : "shots"} taken
@@ -440,11 +500,23 @@ export function BucketCourt({
           const from = normalized(event);
           if (Math.hypot(from.x - ballStart.x, from.y - ballStart.y) > 0.12)
             return;
-          held.current = { pointer: event.pointerId, from };
+          const { width, height } = event.currentTarget.getBoundingClientRect();
+          held.current = {
+            pointer: event.pointerId,
+            from,
+            attemptId: ready.id,
+            width,
+            height,
+          };
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onPointerMove={(event) => {
-          if (!ready || held.current?.pointer !== event.pointerId) return;
+          if (
+            !ready ||
+            held.current?.pointer !== event.pointerId ||
+            held.current.attemptId !== ready.id
+          )
+            return;
           const from = held.current.from;
           const to = normalized(event);
           const shot = gestureShot(
@@ -480,13 +552,21 @@ export function BucketCourt({
           </button>
         ) : last ? (
           <strong className={last.made ? "shot-made" : "shot-missed"}>
-            {last.made ? "SWISH!" : "Missed"}
+            {last.made
+              ? "SWISH!"
+              : confirmed && miss
+                ? `Missed · ${miss}`
+                : "Missed"}
           </strong>
         ) : (
           <span>Swipe up from the ball toward the rim.</span>
         )}
         {!expired && !attempt && !flight && (
-          <span>Round complete. Waiting for the clock.</span>
+          <span>
+            {slot
+              ? "Next ball on the clock."
+              : "Round complete. Waiting for the clock."}
+          </span>
         )}
       </div>
     </div>

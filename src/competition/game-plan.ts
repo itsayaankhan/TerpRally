@@ -7,7 +7,7 @@ export interface BucketBlitzRound {
   seconds: number;
   attempts: Hoop[];
   /** Older frozen plans have a fixed attempt pool. */
-  scoring?: "timed";
+  scoring?: "timed" | "championship";
 }
 
 // The ordered plan can carry other round types as those games are implemented.
@@ -39,4 +39,35 @@ export function bucketHoop(
   return round.attempts[
     round.scoring === "timed" ? ordinal % round.attempts.length : ordinal
   ];
+}
+
+export function demoBucketRound(): BucketBlitzRound {
+  return {
+    game: "bucketBlitz",
+    seconds: 25,
+    scoring: "championship",
+    attempts: [
+      { x: 0.5, y: 0.42, depth: 0.87, radius: 0.095 },
+      ...hoops.slice(1),
+    ],
+  };
+}
+
+export function shotSlot(
+  round: BucketBlitzRound,
+  startsAt: number,
+  now: number,
+) {
+  if (
+    round.scoring !== "championship" ||
+    now < startsAt ||
+    now >= startsAt + round.seconds * 1000
+  )
+    return null;
+  const duration = (round.seconds * 1000) / round.attempts.length;
+  const ordinal = Math.floor((now - startsAt) / duration);
+  return {
+    ordinal,
+    endsAt: new Date(startsAt + duration * (ordinal + 1)).toISOString(),
+  };
 }

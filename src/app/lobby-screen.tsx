@@ -10,7 +10,7 @@ import { ClutchCourt } from "./clutch-court";
 import { ArcadeShell } from "./arcade-shell";
 import { BucketBoard, BucketCourt } from "./bucket-court";
 import { Brand } from "./brand";
-import { post, requestData } from "./session-client";
+import { post, requestData, RequestError } from "./session-client";
 
 export default function LobbyScreen({
   code,
@@ -34,6 +34,7 @@ export default function LobbyScreen({
   const [joinUrl, setJoinUrl] = useState("");
   const [tick, setTick] = useState(0);
   const [bucketFlight, setBucketFlight] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
   const accept = useCallback((snapshot: SessionState) => {
     const receivedAt = performance.now();
     setLatest((current) => {
@@ -61,19 +62,34 @@ export default function LobbyScreen({
     const controller = new AbortController();
     let poll: ReturnType<typeof setTimeout>;
     async function refresh() {
+      let finished = false;
       try {
         const next = await requestData<SessionState>(
           path + (board ? "?view=board" : ""),
           { signal: controller.signal },
         );
         if (!controller.signal.aborted) accept(next);
+        finished = next.stage === "results";
       } catch (cause) {
+        if (
+          cause instanceof RequestError &&
+          cause.status === 410 &&
+          !controller.signal.aborted
+        ) {
+          finished = true;
+          setCancelled(true);
+        }
         if (!controller.signal.aborted)
           setConnectionError(
             cause instanceof Error ? cause.message : "Connection interrupted.",
           );
       } finally {
-        if (!controller.signal.aborted) poll = setTimeout(refresh, 1000);
+        if (!controller.signal.aborted && !finished) {
+          poll = setTimeout(
+            refresh,
+            document.hidden ? 2600 : 750 + Math.random() * 250,
+          );
+        }
       }
     }
     void refresh();
@@ -152,20 +168,37 @@ export default function LobbyScreen({
 
   async function shoot(shot: ShotRequest) {
     setError("");
-    try {
-      const updated = await requestData<SessionState>(
-        `${path}/shot`,
-        post(shot),
-      );
-      accept(updated);
-      if (
-        updated.format === "arcade" &&
-        updated.participant?.lastShot?.id === shot.attemptId
-      ) {
-        return updated.participant.lastShot;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const updated = await requestData<SessionState>(`${path}/shot`, {
+          ...post(shot),
+          signal: AbortSignal.timeout(1200),
+        });
+        accept(updated);
+        return;
+      } catch (cause) {
+        if (
+          attempt === 0 &&
+          (!(cause instanceof RequestError) || cause.status >= 500)
+        )
+          continue;
+        // A request may have committed even if its response was lost.
+        const current = await requestData<SessionState>(path, {
+          signal: AbortSignal.timeout(1000),
+        }).catch(() => null);
+        if (current) accept(current);
+        if (
+          current?.format === "arcade" &&
+          current.participant?.lastShot?.id === shot.attemptId
+        )
+          return;
+        if (current?.stage === "bucketBlitz")
+          setError(
+            cause instanceof RequestError
+              ? cause.message
+              : "Shot confirmation interrupted.",
+          );
       }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Try again.");
     }
   }
 
@@ -184,6 +217,100 @@ export default function LobbyScreen({
     }
   }
 
+  if (cancelled) {
+    return (
+      <ArcadeShell
+        title="Session ended"
+        seconds={null}
+        board={board}
+        players={0}
+      >
+        <section className="arcade-transition">
+          <p>The operator ended this session.</p>
+          <Link href="/">Join another session</Link>
+        </section>
+      </ArcadeShell>
+    );
+  }
+
+  const revealSeconds =
+    arcade?.championship && latest
+      ? Math.ceil(
+          (Date.parse(arcade.championship.revealAt) -
+            Date.parse(arcade.serverNow) -
+            Math.max(0, tick - latest.receivedAt)) /
+            1000,
+        )
+      : 0;
+
+  if (arcade && revealSeconds > 0) {
+    return (
+      <ArcadeShell
+        title="Final Whistle"
+        seconds={revealSeconds}
+        board={board}
+        players={arcade.participantCount}
+      >
+        <section className="arcade-transition opening-show">
+          <span className="show-stripe" aria-hidden="true" />
+          <p>All plays are in</p>
+          <strong className="show-count" key={revealSeconds}>
+            {revealSeconds}
+          </strong>
+          <p>Champion reveal</p>
+        </section>
+      </ArcadeShell>
+    );
+  }
+
+  if (board && arcade?.championship && arcade.results) {
+    return (
+      <ArcadeShell
+        title="Championship"
+        seconds={null}
+        board
+        players={arcade.participantCount}
+      >
+        <section className="champion-reveal">
+          <p className="show-kicker">TERPRALLY · HALFTIME FINAL</p>
+          <h3>{arcade.championship.winner ?? "No eligible winner"}</h3>
+          {arcade.championship.winner && <p>{arcade.session.event.reward}</p>}
+        </section>
+        <ol className="results podium-results" aria-label="Podium">
+          {arcade.results
+            .filter((row) => row.rank && row.rank <= 3)
+            .map((row) => (
+              <li key={row.rank}>
+                <strong>#{row.rank}</strong>
+                <span>{row.displayName}</span>
+                <span>{((row.performance ?? 0) * 100).toFixed(1)}%</span>
+              </li>
+            ))}
+        </ol>
+      </ArcadeShell>
+    );
+  }
+
+  if (arcade?.stage === "lobby" && seconds !== null) {
+    return (
+      <ArcadeShell
+        title="Halftime Show"
+        seconds={seconds}
+        board={board}
+        players={arcade.participantCount}
+      >
+        <section className="arcade-transition opening-show">
+          <span className="show-stripe" aria-hidden="true" />
+          <p>First up · Bucket Blitz</p>
+          <strong className="show-count" key={seconds}>
+            {seconds || "GO"}
+          </strong>
+          <p>Swipe up from the ball. Aim for the rim.</p>
+        </section>
+      </ArcadeShell>
+    );
+  }
+
   if (arcade?.bucket && (arcade.stage === "bucketBlitz" || bucketFlight)) {
     return (
       <ArcadeShell
@@ -198,10 +325,11 @@ export default function LobbyScreen({
           <BucketCourt
             player={arcade.participant}
             totalAttempts={arcade.bucket.totalAttempts}
+            slot={arcade.bucket.slot}
             deadline={
               arcade.stage === "bucketBlitz" && arcade.stageEndsAt && latest
                 ? latest.receivedAt +
-                  Date.parse(arcade.stageEndsAt) -
+                  Date.parse(arcade.bucket.slot?.endsAt ?? arcade.stageEndsAt) -
                   Date.parse(arcade.serverNow)
                 : 0
             }
@@ -233,7 +361,7 @@ export default function LobbyScreen({
           <span className="arcade-transition-ball" aria-hidden="true">
             ◆
           </span>
-          <p>Bucket Blitz complete</p>
+          <p className="show-kicker">BUZZER · BUCKET BLITZ COMPLETE</p>
           {arcade.participant && (
             <p>
               Final score · {arcade.participant.baskets}{" "}
@@ -241,6 +369,9 @@ export default function LobbyScreen({
             </p>
           )}
           <h2>Clutch Time</h2>
+          <strong className="show-count" key={seconds}>
+            {seconds || "GO"}
+          </strong>
           <p>Watch the play. Remember the passes. Recreate the sequence.</p>
         </section>
       </ArcadeShell>
@@ -277,6 +408,17 @@ export default function LobbyScreen({
   return (
     <main className={board ? "shell board" : "shell"}>
       <Brand />
+      {board && stage === "lobby" && (
+        <button
+          className="board-fullscreen"
+          type="button"
+          onClick={() => {
+            void document.documentElement.requestFullscreen?.().catch(() => {});
+          }}
+        >
+          Enter fullscreen
+        </button>
+      )}
       <section
         className={stage === "bucketBlitz" ? "matchup matchup-live" : "matchup"}
       >
@@ -374,11 +516,21 @@ export default function LobbyScreen({
                   }}
                 >
                   <p className="rules">
-                    {arcade?.clutchTotalPositions
-                      ? "Make as many baskets as you can before time runs out, then play Clutch Time."
-                      : "Each player gets the same shots. Made baskets determine the round result."}
-                    {" This demo does not award a prize."}
+                    {arcade?.championshipDemo
+                      ? "Submit in both games to qualify for the example reward."
+                      : "Practice results show your baskets and remembered passes."}
                   </p>
+                  {arcade?.championshipDemo && (
+                    <details className="demo-rules">
+                      <summary>How to win</summary>
+                      <p>
+                        Baskets out of five and correct passes out of ten are
+                        weighted four to three. Ties go to more baskets, more
+                        perfect plays, then better made-shot precision. A secure
+                        draw resolves any remaining tie.
+                      </p>
+                    </details>
+                  )}
                   <label htmlFor="name">Display name</label>
                   <div className="join-fields">
                     <input
@@ -397,7 +549,26 @@ export default function LobbyScreen({
         )}
         {arcade?.stage === "results" && arcade.results && (
           <>
-            <p className="rules">Development results. No prize was assigned.</p>
+            {arcade.championship ? (
+              <section className="champion-reveal">
+                <p className="show-kicker">TERPRALLY CHAMPIONSHIP</p>
+                <h3>{arcade.championship.winner ?? "No eligible winner"}</h3>
+                {arcade.championship.winner && (
+                  <p>{arcade.session.event.reward}</p>
+                )}
+                {arcade.championship.rewardReference && (
+                  <p>
+                    <strong>Your private reward reference</strong>
+                    <br />
+                    <code>{arcade.championship.rewardReference}</code>
+                  </p>
+                )}
+              </section>
+            ) : (
+              <p className="rules">
+                Development results. No prize was assigned.
+              </p>
+            )}
             {arcade.results.length === 0 ? (
               <p>No participants joined.</p>
             ) : (
@@ -405,6 +576,7 @@ export default function LobbyScreen({
                 {arcade.results.map((result, index) => (
                   <li key={index}>
                     <strong>
+                      {result.rank && `#${result.rank} · `}
                       {result.displayName}
                       {result.yours ? " (you)" : ""}
                     </strong>
@@ -416,6 +588,11 @@ export default function LobbyScreen({
                       arcade.bucket?.totalAttempts == null
                         ? "basket"
                         : "baskets"}
+                      {result.performance !== undefined && (
+                        <strong className="result-clutch">
+                          {(result.performance * 100).toFixed(1)}% overall
+                        </strong>
+                      )}
                       {result.clutch && (
                         <span className="result-clutch">
                           {result.clutch.correctPositions}/
