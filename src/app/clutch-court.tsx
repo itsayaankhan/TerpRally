@@ -86,8 +86,9 @@ export function ClutchCourt({
           <svg viewBox="0 0 400 400" aria-hidden="true">
             <defs>
               <linearGradient id={`${id}-map`} x2="0" y2="1">
-                <stop stopColor="#58342f" />
-                <stop offset="1" stopColor="#291d28" />
+                <stop stopColor="#8e6334" />
+                <stop offset="0.65" stopColor="#b9864c" />
+                <stop offset="1" stopColor="#cfa065" />
               </linearGradient>
               <pattern
                 id={`${id}-planks`}
@@ -97,12 +98,12 @@ export function ClutchCourt({
               >
                 <path
                   d="M0 0v400M0 89h23m-23 166h23"
-                  stroke="#f6b582"
-                  strokeOpacity=".12"
+                  stroke="#5b391a"
+                  strokeOpacity=".22"
                 />
               </pattern>
             </defs>
-            <rect width="400" height="400" fill="#1d121c" />
+            <rect width="400" height="400" fill="#09090b" />
             <rect
               x="13"
               y="15"
@@ -110,8 +111,8 @@ export function ClutchCourt({
               height="370"
               rx="7"
               fill={`url(#${id}-map)`}
-              stroke="#f3d2aa"
-              strokeWidth="2"
+              stroke="#ffffff"
+              strokeWidth="2.5"
             />
             <rect
               x="13"
@@ -122,24 +123,24 @@ export function ClutchCourt({
             />
             <path
               d="M144 15h112v177H144Z"
-              fill="#8d263a"
-              fillOpacity=".73"
-              stroke="#f3d2aa"
-              strokeWidth="2"
+              fill="#ce1126"
+              fillOpacity=".9"
+              stroke="#ffffff"
+              strokeWidth="2.4"
             />
             <path
               d="M144 192a56 55 0 0 0 112 0 M144 192a56 55 0 0 1 112 0 M47 15v66a153 153 0 0 0 306 0V15 M147 385a53 53 0 0 1 106 0"
               fill="none"
-              stroke="#f3d2aa"
-              strokeWidth="2"
+              stroke="#ffffff"
+              strokeWidth="2.4"
             />
-            <path d="M172 42h56" stroke="#fff3db" strokeWidth="4" />
+            <path d="M172 42h56" stroke="#ffffff" strokeWidth="4.5" />
             <circle
               cx="200"
               cy="56"
               r="9"
-              stroke="#ffbf56"
-              strokeWidth="3"
+              stroke="#ffd520"
+              strokeWidth="3.5"
               fill="none"
             />
             {from && to && (
@@ -148,10 +149,10 @@ export function ClutchCourt({
                 y1={from.y * 4}
                 x2={to.x * 4}
                 y2={to.y * 4}
-                stroke="#ffdb86"
-                strokeWidth="4"
+                stroke="#ffd520"
+                strokeWidth="4.5"
                 strokeDasharray="6 7"
-                opacity=".8"
+                opacity=".95"
               />
             )}
             {board && play.completed > 0 && (

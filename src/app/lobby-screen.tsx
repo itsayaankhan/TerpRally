@@ -230,18 +230,37 @@ export default function LobbyScreen({
         players={arcade.participantCount}
       >
         <section className="arcade-transition">
-          <span className="arcade-transition-ball" aria-hidden="true">
-            ◆
+          <span className="transition-kicker">
+            ROUND 1 COMPLETE · BUCKET BLITZ
           </span>
-          <p>Bucket Blitz complete</p>
           {arcade.participant && (
-            <p>
-              Final score · {arcade.participant.baskets}{" "}
-              {arcade.participant.baskets === 1 ? "basket" : "baskets"}
+            <p className="transition-score-pill">
+              Your score:{" "}
+              <strong>
+                {arcade.participant.baskets}{" "}
+                {arcade.participant.baskets === 1 ? "basket" : "baskets"}
+              </strong>
             </p>
           )}
           <h2>Clutch Time</h2>
-          <p>Watch the play. Remember the passes. Recreate the sequence.</p>
+          <p>
+            Watch the Maryland play unfold on the hardwood, then tap the court
+            spots in exact order.
+          </p>
+          <div
+            className="transition-steps"
+            aria-label="How to play Clutch Time"
+          >
+            <span>
+              <strong>01</strong> Watch
+            </span>
+            <span>
+              <strong>02</strong> Remember
+            </span>
+            <span>
+              <strong>03</strong> Tap in order
+            </span>
+          </div>
         </section>
       </ArcadeShell>
     );
@@ -340,19 +359,23 @@ export default function LobbyScreen({
         )}
         {state && stage === "lobby" && (
           <>
-            <p>
-              Join code <strong className="gold">{state.session.code}</strong>
+            <p className="join-code-banner">
+              <span>JOIN CODE</span>
+              <strong>{state.session.code}</strong>
             </p>
             {board && joinUrl && (
               <div className="share">
                 {qr && (
-                  <Image
-                    src={qr}
-                    alt="Scan to join TerpRally"
-                    width={256}
-                    height={256}
-                    unoptimized
-                  />
+                  <div className="qr-card">
+                    <Image
+                      src={qr}
+                      alt="Scan to join TerpRally"
+                      width={256}
+                      height={256}
+                      unoptimized
+                    />
+                    <span>SCAN TO PLAY</span>
+                  </div>
                 )}
                 <a href={joinUrl}>{joinUrl}</a>
               </div>
@@ -401,31 +424,68 @@ export default function LobbyScreen({
             {arcade.results.length === 0 ? (
               <p>No participants joined.</p>
             ) : (
-              <ul className="results bucket-results">
-                {arcade.results.map((result, index) => (
-                  <li key={index}>
-                    <strong>
-                      {result.displayName}
-                      {result.yours ? " (you)" : ""}
-                    </strong>
-                    <span>
-                      {result.baskets}
-                      {arcade.bucket?.totalAttempts != null &&
-                        `/${arcade.bucket.totalAttempts}`}{" "}
-                      {result.baskets === 1 &&
-                      arcade.bucket?.totalAttempts == null
-                        ? "basket"
-                        : "baskets"}
-                      {result.clutch && (
-                        <span className="result-clutch">
-                          {result.clutch.correctPositions}/
-                          {arcade.clutchTotalPositions} remembered
-                        </span>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <div className="podium" aria-label="Top three podium">
+                  {arcade.results.slice(0, 3).map((result, index) => (
+                    <article
+                      key={index}
+                      className={`podium-card place-${index + 1}`}
+                    >
+                      <span className="podium-rank">
+                        {index === 0
+                          ? "#1 CHAMPION"
+                          : index === 1
+                            ? "#2 RUNNER-UP"
+                            : "#3 PODIUM"}
+                      </span>
+                      <strong className="podium-name">
+                        {result.displayName}
+                        {result.yours ? " (you)" : ""}
+                      </strong>
+                      <span className="podium-stat">
+                        {result.baskets}
+                        {arcade.bucket?.totalAttempts != null &&
+                          `/${arcade.bucket.totalAttempts}`}{" "}
+                        {result.baskets === 1 &&
+                        arcade.bucket?.totalAttempts == null
+                          ? "basket"
+                          : "baskets"}
+                        {result.clutch &&
+                          ` · ${result.clutch.correctPositions}/${arcade.clutchTotalPositions} remembered`}
+                      </span>
+                    </article>
+                  ))}
+                </div>
+                <ul className="results bucket-results">
+                  {arcade.results.map((result, index) => (
+                    <li
+                      key={index}
+                      className={result.yours ? "result-yours" : undefined}
+                    >
+                      <span className="rank-num">#{index + 1}</span>
+                      <strong>
+                        {result.displayName}
+                        {result.yours ? " (you)" : ""}
+                      </strong>
+                      <span>
+                        {result.baskets}
+                        {arcade.bucket?.totalAttempts != null &&
+                          `/${arcade.bucket.totalAttempts}`}{" "}
+                        {result.baskets === 1 &&
+                        arcade.bucket?.totalAttempts == null
+                          ? "basket"
+                          : "baskets"}
+                        {result.clutch && (
+                          <span className="result-clutch">
+                            {result.clutch.correctPositions}/
+                            {arcade.clutchTotalPositions} remembered
+                          </span>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </>
         )}

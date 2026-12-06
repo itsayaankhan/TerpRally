@@ -29,7 +29,7 @@ Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, and
 
 For phones on the same Wi-Fi, run `npm run dev -- --hostname 0.0.0.0` and open `http://<host-LAN-IP>:3000/presenter` on the presenter computer. On macOS, `ipconfig getifaddr en0` usually returns the Wi-Fi address. Use that same reachable origin for the presenter and board so their links and QR point to the LAN address. Networks with client isolation require another shared network or a hosted deployment.
 
-See [the product specification](docs/PRODUCT.md) and [stage progress](PROGRESS.md).
+See [the product specification](docs/PRODUCT.md), [the system design](docs/SYSTEM_DESIGN.md), and [stage progress](PROGRESS.md).
 
 ## Team workflow
 
