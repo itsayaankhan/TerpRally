@@ -1,33 +1,141 @@
-export type Mode = "accelerated" | "standard";
-export type Stage =
-  | "lobby"
-  | "trivia"
-  | "creativeSubmission"
-  | "creativeVoting"
-  | "player"
-  | "tiebreaker"
-  | "results";
+import type { Hoop, ShotInput } from "./bucket-blitz.ts";
 
-export interface Lobby {
-  event: {
-    opponent: string;
-    tipoffAt: string;
-    venue: string;
-    reward: string;
-    simulated: boolean;
-    mode: Mode;
+export type Mode = "accelerated" | "standard";
+export type Stage = "lobby" | "trivia" | "results";
+
+export type SessionStatus = "lobby" | "live" | "completed";
+
+export interface SessionEvent {
+  opponent: string;
+  tipoffAt: string;
+  venue: string;
+  reward: string;
+  rewardNote: string;
+  simulated: boolean;
+  mode: Mode;
+}
+
+export interface PublicParticipant {
+  displayName: string;
+}
+
+export interface PlayerState {
+  displayName: string;
+  /** Null until this browser's answer is stored. Other players' choices are never included. */
+  choiceIndex: number | null;
+}
+
+export interface PublicQuestion {
+  id: string;
+  round: "trivia";
+  prompt: string;
+  choices: string[];
+  points: number;
+}
+
+export interface RevealedQuestion extends PublicQuestion {
+  correctIndex: number;
+}
+
+export interface Placement {
+  displayName: string;
+  score: number;
+  placement: number;
+  /** True when at least one other participant has the same score. Ties are not broken in Phase 1. */
+  tied: boolean;
+  /** True only on the snapshot belonging to this participant. */
+  yours: boolean;
+}
+
+export interface LegacySessionState {
+  format: "legacyTrivia";
+  session: {
+    id: string;
+    code: string;
+    status: SessionStatus;
+    event: SessionEvent;
   };
   participantCount: number;
-  participant: { displayName: string } | null;
+  participants: PublicParticipant[];
+  participant: PlayerState | null;
   serverNow: string;
   stage: Stage;
+  /** When the current lobby countdown or trivia question ends. Null before start and after results. */
   stageEndsAt: string | null;
+  question: PublicQuestion | RevealedQuestion | null;
+  results: Placement[] | null;
+}
+
+export interface CreateSessionRequest {
+  opponent?: string;
+  venue?: string;
+  tipoffAt?: string;
+  reward?: string;
+  mode?: Mode;
+  eventTitle?: string;
+}
+
+export interface CreatedSession {
+  id: string;
+  code: string;
+  joinPath: string;
+  boardPath: string;
 }
 
 export interface JoinRequest {
   displayName: string;
 }
 
+export interface AnswerRequest {
+  choiceIndex: number;
+}
+
 export interface ApiError {
   error: string;
 }
+
+export interface ShotRequest extends ShotInput {
+  attemptId: string;
+}
+
+export interface BucketShot {
+  id: string;
+  ordinal: number;
+  made: boolean;
+  precision: number;
+}
+
+export interface BucketPlayer {
+  displayName: string;
+  completedAttempts: number;
+  baskets: number;
+  attempt: { id: string; ordinal: number; hoop: Hoop } | null;
+  lastShot: BucketShot | null;
+}
+
+export interface BucketResult {
+  displayName: string;
+  baskets: number;
+  completedAttempts: number;
+  precisionTotal: number;
+  yours: boolean;
+}
+
+export interface BucketSessionState {
+  format: "arcade";
+  session: LegacySessionState["session"] & { title: string };
+  participantCount: number;
+  participant: BucketPlayer | null;
+  serverNow: string;
+  stage: "lobby" | "bucketBlitz" | "results";
+  stageEndsAt: string | null;
+  roundIndex: number | null;
+  bucket: {
+    totalAttempts: number;
+    completedAttempts: number;
+    baskets: number;
+  } | null;
+  results: BucketResult[] | null;
+}
+
+export type SessionState = LegacySessionState | BucketSessionState;

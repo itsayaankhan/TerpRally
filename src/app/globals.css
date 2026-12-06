@@ -161,3 +161,160 @@ body {
   color: var(--muted);
   max-width: 55ch;
 }
+
+a:not(.brand) {
+  color: var(--gold);
+  text-decoration: underline;
+}
+
+.configuration,
+.choices,
+.results,
+.roster,
+.share {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.configuration label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.configuration input,
+.configuration select {
+  background: var(--background);
+  border: 1px solid #8d7a7f;
+  padding: 0.6rem;
+}
+
+.choices label,
+.choices li,
+.results li {
+  border: 1px solid var(--line);
+  padding: 0.65rem;
+}
+
+.results li {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.question {
+  font-size: clamp(1.25rem, 4vw, 2rem);
+  font-weight: 750;
+}
+
+.board {
+  width: min(100% - 2rem, 78rem);
+}
+
+.roster {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  overflow-wrap: anywhere;
+}
+
+.share {
+  overflow-wrap: anywhere;
+}
+
+.matchup-live {
+  padding: 0.8rem 1rem;
+}
+
+.matchup-live h1 {
+  font-size: clamp(1.8rem, 7vw, 4rem);
+  margin: 0.6rem 0;
+}
+
+.court {
+  display: block;
+  aspect-ratio: 4 / 5;
+  width: 100%;
+  max-width: 24rem;
+  border: 1px solid #6c3946;
+  border-radius: 0.75rem;
+  margin-inline: auto;
+  overflow: hidden;
+}
+
+.court-interactive {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.court-interactive:active {
+  cursor: grabbing;
+}
+
+.bucket-game {
+  max-width: 24rem;
+  margin-inline: auto;
+}
+
+.bucket-hud,
+.bucket-board-stats {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin: 0.6rem 0;
+}
+
+.bucket-hud strong,
+.bucket-board-stats strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.bucket-feedback {
+  min-height: 2.7em;
+  margin-top: 0.6rem;
+  font-weight: 700;
+}
+
+.bucket-board {
+  display: grid;
+  grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+  gap: clamp(0.5rem, 4vw, 3rem);
+  align-items: center;
+}
+
+.bucket-board .court {
+  max-width: min(24rem, 49vh);
+}
+
+.bucket-board-stats {
+  display: grid;
+  font-size: clamp(0.85rem, 4vw, 2.9rem);
+}
+
+.bucket-board-stats strong {
+  display: block;
+  font-size: 1.8em;
+  line-height: 1;
+}
+
+.bucket-results li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.hoop-pulse {
+  animation: hoop-pulse 650ms ease-out;
+}
+
+@keyframes hoop-pulse {
+  35% {
+    filter: drop-shadow(0 0 10px #ffc43d);
+    opacity: 0.64;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hoop-pulse {
+    animation: none;
+  }
+}

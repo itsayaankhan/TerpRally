@@ -1,5 +1,5 @@
-import LobbyScreen from "./lobby-screen";
+import Home from "./join-code";
 
-export default function Home() {
-  return <LobbyScreen />;
+export default function Page() {
+  return <Home />;
 }

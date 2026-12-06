@@ -17,12 +17,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: Exercise the production lobby
+      - name: Exercise the production multiplayer session
         env:
           DEMO_OPERATOR_TOKEN: ci-demo-token-for-local-tests-only
         run: |
           npm start &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent http://localhost:3000/api/events/demo >/dev/null
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent http://localhost:3000/ >/dev/null
           npm run test:lobby

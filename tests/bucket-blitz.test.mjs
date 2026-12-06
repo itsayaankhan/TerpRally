@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  ballAt,
+  evaluateShot,
+  gestureShot,
+  isShotInput,
+} from "../src/competition/bucket-blitz.ts";
+import { gamePlan } from "../src/competition/game-plan.ts";
+import { gamePhase } from "../src/competition/timeline.ts";
+
+const [round] = gamePlan("accelerated");
+const hoop = round.attempts[0];
+const straight = { directionX: 0, directionY: 1, power: 0.9 };
+
+test("the animated descending trajectory intersects the same hoop the server scores", () => {
+  const shot = evaluateShot(straight, hoop);
+  assert.deepEqual(evaluateShot(straight, hoop), shot);
+  assert.equal(shot.made, true);
+  assert.equal(shot.precision, 1000);
+  const atRim = ballAt(shot, shot.hoopTime);
+  assert.ok(Math.abs(atRim.y - hoop.y) < 1e-10);
+  assert.equal(atRim.x, hoop.x);
+  assert.ok(ballAt(shot, shot.hoopTime + 0.01).y > hoop.y);
+  assert.ok(shot.duration > shot.hoopTime);
+});
+
+test("underpowered and off-center shots miss, with an inclusive rim boundary", () => {
+  const weak = evaluateShot({ ...straight, power: 0.3 }, hoop);
+  assert.equal(weak.hoopTime, null);
+  assert.equal(weak.made, false);
+  assert.equal(weak.precision, 0);
+  const diagonal = gestureShot(0.22, 0.3);
+  assert.ok(diagonal);
+  assert.equal(evaluateShot(diagonal, hoop).made, false);
+  assert.equal(
+    evaluateShot(straight, { ...hoop, x: 0.5 + hoop.radius }).made,
+    true,
+  );
+  assert.equal(
+    evaluateShot(straight, { ...hoop, x: 0.501 + hoop.radius }).made,
+    false,
+  );
+  assert.equal(
+    evaluateShot(straight, { ...hoop, x: 0.5 + hoop.radius / 2 }).precision,
+    500,
+  );
+});
+
+test("gesture validation rejects non-finite, downward, malformed and out-of-range inputs", () => {
+  for (const shot of [
+    {},
+    { ...straight, power: Infinity },
+    { ...straight, power: NaN },
+    { ...straight, power: 1.01 },
+    { ...straight, power: 0.119 },
+    { ...straight, directionX: 0.5 },
+    { ...straight, directionY: -1 },
+  ])
+    assert.equal(isShotInput(shot), false);
+  assert.equal(isShotInput({ ...straight, power: 0.12 }), true);
+  assert.equal(isShotInput({ ...straight, power: 1 }), true);
+  assert.equal(gestureShot(0, 0), null);
+  assert.equal(gestureShot(0, -0.5), null);
+  assert.deepEqual(gestureShot(0, 0.6), {
+    directionX: 0,
+    directionY: 1,
+    power: 1,
+  });
+});
+
+test("timing profiles expose equal shared configurations and half-open deadlines", () => {
+  const [standard] = gamePlan("standard");
+  assert.deepEqual(gamePlan("accelerated"), gamePlan("accelerated"));
+  assert.equal(round.attempts.length, 3);
+  assert.equal(standard.attempts.length, 5);
+  assert.equal(round.seconds, 30);
+  assert.equal(standard.seconds, 60);
+  assert.equal(gamePhase(5000, 4999, [round]).stage, "lobby");
+  assert.equal(gamePhase(5000, 5000, [round]).stage, "bucketBlitz");
+  assert.equal(
+    gamePhase(5000, 34999, [round]).stageEndsAt,
+    new Date(35000).toISOString(),
+  );
+  assert.equal(gamePhase(5000, 35000, [round]).stage, "results");
+});

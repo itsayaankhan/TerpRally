@@ -2,7 +2,10 @@
 
 - Check Git status and branch ownership before editing. Preserve existing changes. Use a separate worktree for concurrent agent work.
 - On `feat/frontend`, own UI and screens. On `feat/backend`, own API routes, server logic, the competition engine, and SQL. Coordinate shared contracts, dependencies, and config changes with the other developer.
-- Use strict TypeScript and the shared types in `src/competition/contracts.ts`. Keep server-only modules under `src/server/`. Keep deadlines, scoring, answer keys, and reward authorization on the server.
+- Use strict TypeScript and the shared types in `src/competition/contracts.ts`. Keep server-only modules under `src/server/`. Keep deadlines, gameplay validation, scoring, and reward authorization on the server.
+- Read [docs/PRODUCT.md](docs/PRODUCT.md) for product decisions and [PROGRESS.md](PROGRESS.md) before resuming work. A mobile-first player, read-only board, and protected presenter share one database-backed session engine.
+- Build a Maryland game-day reward competition around real multiplayer minigames. Freeze each session’s game plan, enforce database deadlines, allow immediate personal feedback, and keep other players’ individual performance private during play. Use persisted secure random ordering only for exact championship ties.
+- Use PGlite for single-process local development and shared PostgreSQL for deployed instances. Keep configuration and content changeable without modifying active sessions.
 - Document meaningful HTTP changes in `postman/specs/terprally.yaml`. Add database changes as ordered migrations and keep demo seed data fictional.
 - Commit focused changes and check formatting, lint, types, tests, and the production build. Keep credentials and local environment files out of Git.
 
