@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CreatedSession, SessionState } from "@/competition/contracts";
 import { demonstration } from "@/competition/defaults";
 import { Brand } from "../brand";
-import { post, requestData } from "../session-client";
+import { post, requestData, RequestError } from "../session-client";
 
 const headers = { "X-TerpRally-Presenter": "1" };
 const activeKey = "terprally.activeSession";
@@ -24,6 +24,7 @@ export default function Presenter() {
   const [state, setState] = useState<SessionState>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [restoreError, setRestoreError] = useState("");
   const [copied, setCopied] = useState(false);
   const invite = useRef<HTMLInputElement>(null);
 
@@ -46,24 +47,34 @@ export default function Presenter() {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
+      let finished = false;
       try {
         const next = await requestData<SessionState>(
           `/api/sessions/${code}?view=operator`,
           { headers, signal: controller.signal },
         );
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
+          setRestoreError("");
           setState((current) =>
             current?.session.code === code && current.serverNow > next.serverNow
               ? current
               : next,
           );
-      } catch {
-        if (!controller.signal.aborted)
-          setError(
-            "Could not restore the active session. Try opening its board.",
+        }
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          finished =
+            cause instanceof RequestError && [404, 410].includes(cause.status);
+          if (finished) setState(undefined);
+          setRestoreError(
+            finished
+              ? "The previous session has ended or is unavailable. Create an event to start a new rally."
+              : "The session check was interrupted. Retrying…",
           );
+        }
       } finally {
-        if (!controller.signal.aborted) timer = setTimeout(refresh, 1000);
+        if (!controller.signal.aborted && !finished)
+          timer = setTimeout(refresh, 1000);
       }
     }
     void refresh();
@@ -98,10 +109,15 @@ export default function Presenter() {
       : "";
 
   return (
-    <main className="shell">
+    <main className="shell presenter-shell">
       <Brand />
       <section className="lobby">
         <h2>Presenter controls</h2>
+        {authorized && (
+          <p className="presenter-instructions">
+            Set up the event here and open its stadium board for the audience.
+          </p>
+        )}
         {!authorized ? (
           <form
             key="presenter-login"
@@ -148,6 +164,7 @@ export default function Presenter() {
                   localStorage.setItem(activeKey, created.code);
                 } catch {}
                 setCopied(false);
+                setRestoreError("");
                 setCode(created.code);
               });
             }}
@@ -199,9 +216,11 @@ export default function Presenter() {
             <label>
               Timing profile
               <select name="mode" defaultValue={demonstration.mode}>
-                <option value="accelerated">Quick Rally · two games</option>
+                <option value="accelerated">
+                  Quick Rally · two games · about 1 min
+                </option>
                 <option value="standard">
-                  Full Halftime Rally · three games
+                  Full Halftime Rally · three games · about 4 min
                 </option>
               </select>
             </label>
@@ -210,9 +229,9 @@ export default function Presenter() {
             </div>
           </form>
         )}
-        {error && (
+        {(error || restoreError) && (
           <p role="alert" className="notice">
-            {error}
+            {error || restoreError}
           </p>
         )}
       </section>
@@ -333,8 +352,11 @@ export default function Presenter() {
               </ul>
             </details>
           )}
-          {active?.stage === "transition" && (
-            <p className="notice">Clutch Time starts next.</p>
+          {active?.format === "arcade" && active.stage === "transition" && (
+            <p className="notice">
+              {active.nextGame === "terpTakes" ? "Terp Takes" : "Clutch Time"}{" "}
+              starts next.
+            </p>
           )}
           {active?.stage === "clutchTime" && (
             <p className="notice">

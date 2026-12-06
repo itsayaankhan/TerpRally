@@ -33,6 +33,10 @@ export function RewardScreen({ code }: { code: string }) {
 
   const championship =
     state?.format === "arcade" ? state.championship : undefined;
+  const performance =
+    state?.format === "arcade"
+      ? state.results?.find((result) => result.yours)?.performance
+      : undefined;
   const visible =
     state &&
     championship?.rewardReference &&
@@ -49,6 +53,11 @@ export function RewardScreen({ code }: { code: string }) {
           <>
             <p className="show-kicker">FIRST PLACE</p>
             <h3>{championship.winner}</h3>
+            {performance !== undefined && (
+              <p className="reward-performance">
+                {(performance * 100).toFixed(1)}% championship score
+              </p>
+            )}
             <p>{state.session.event.reward}</p>
             <p>{state.session.event.rewardNote}</p>
             <p>

@@ -12,50 +12,61 @@ export default function JoinCode() {
   const [error, setError] = useState("");
 
   return (
-    <main className="shell">
+    <main className="shell entry-shell">
       <Brand />
-      <section className="matchup">
-        <span className="eyebrow">MARYLAND BASKETBALL</span>
-        <h1>
-          HALFTIME<span className="opponent">COMPETITION</span>
-        </h1>
-      </section>
-      <section className="lobby">
-        <h2>Join a session</h2>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const normalized = normalizeJoinCode(code);
-            if (!isJoinCode(normalized)) {
-              setError(
-                "Enter the six-character code from the presentation board.",
-              );
-              return;
-            }
-            router.push(`/play/${normalized}`);
-          }}
-        >
-          <label htmlFor="code">Join code</label>
-          <div className="join-fields">
-            <input
-              id="code"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              autoCapitalize="characters"
-              required
-            />
-            <button>Open lobby</button>
+      <div className="entry-layout">
+        <section className="matchup entry-hero">
+          <span className="eyebrow">MARYLAND BASKETBALL</span>
+          <h1>
+            Win the
+            <br /> halftime<span className="opponent">Maryland game show</span>
+          </h1>
+          <p>Make buckets, remember the play, and bring your best take.</p>
+          <div className="entry-court" aria-hidden="true">
+            <i />
           </div>
-          {error && (
-            <p className="notice" role="alert">
-              {error}
-            </p>
-          )}
-        </form>
-        <p className="notice">
-          <Link href="/presenter">Presenter controls</Link>
-        </p>
-      </section>
+        </section>
+        <section className="lobby entry-join">
+          <h2>Join the rally</h2>
+          <p>Use the six-character code from the stadium screen.</p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const normalized = normalizeJoinCode(code);
+              if (!isJoinCode(normalized)) {
+                setError(
+                  "Enter the six-character code from the presentation board.",
+                );
+                return;
+              }
+              router.push(`/play/${normalized}`);
+            }}
+          >
+            <label htmlFor="code">Join code</label>
+            <div className="join-fields">
+              <input
+                id="code"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={6}
+                required
+              />
+              <button>Open lobby</button>
+            </div>
+            {error && (
+              <p className="notice" role="alert">
+                {error}
+              </p>
+            )}
+          </form>
+          <p className="notice">
+            <Link href="/presenter">Presenter controls</Link>
+          </p>
+        </section>
+      </div>
     </main>
   );
 }

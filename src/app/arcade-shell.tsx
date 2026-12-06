@@ -22,7 +22,11 @@ export function ArcadeShell({
           </span>
           <h1>{title}</h1>
         </div>
-        <span className="arcade-clock" aria-label="Round time remaining">
+        <span
+          className="arcade-clock"
+          data-buzzer={seconds !== null && seconds <= 5 ? "near" : undefined}
+          aria-label="Round time remaining"
+        >
           {seconds === null
             ? "—"
             : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}
