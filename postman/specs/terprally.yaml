@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: TerpRally Sessions API
-  version: 0.7.0
+  version: 0.7.1
 servers:
   - url: http://localhost:3000
 paths:
@@ -188,7 +188,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Code" }]
     post:
       operationId: lockClutchPlay
-      description: Submits one sequence during its reproduction window. The server computes the correct prefix. Repeated and out-of-window requests return 409.
+      description: Submits one sequence during its reproduction window. The server computes the correct prefix. An identical retry returns the current snapshot even after the deadline. A different sequence for a consumed play or a new out-of-window submission returns 409.
       security: [{ participant: [] }]
       requestBody:
         required: true
@@ -202,7 +202,7 @@ paths:
                 positions:
                   type: array
                   minItems: 3
-                  maxItems: 6
+                  maxItems: 9
                   items: { $ref: "#/components/schemas/CourtPosition" }
       responses:
         "200": { $ref: "#/components/responses/Snapshot" }

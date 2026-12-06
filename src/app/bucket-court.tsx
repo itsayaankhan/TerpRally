@@ -3,6 +3,10 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import {
   ballStart,
+  ballRadius,
+  courtWidth as W,
+  courtHeight as H,
+  rimStroke,
   evaluateShot,
   gestureShot,
   projectCourt,
@@ -16,8 +20,6 @@ import type {
   ShotRequest,
 } from "@/competition/contracts";
 
-const W = 400;
-const H = 490;
 type Flight = ReturnType<typeof evaluateShot>;
 type ScreenPoint = ReturnType<typeof shotPoint>;
 type Point = typeof ballStart;
@@ -28,7 +30,7 @@ function basketball() {
   return (
     <>
       <circle
-        r="20"
+        r={ballRadius}
         fill="var(--ball-fill)"
         stroke="#3d190c"
         strokeWidth="1.5"
@@ -87,7 +89,9 @@ function Court({
       transform={`translate(${point.x * W} ${point.y * H}) scale(${point.scale}) rotate(${turn})`}
       style={{ "--ball-fill": `url(#${id}-ball)` } as React.CSSProperties}
     >
-      {basketball()}
+      <g className={point === rest ? "ball-ready" : undefined}>
+        {basketball()}
+      </g>
     </g>
   );
   return (
@@ -296,7 +300,7 @@ function Court({
           ry={rimDepth}
           fill="#1b142555"
           stroke="#ff9a38"
-          strokeWidth="5"
+          strokeWidth={rimStroke}
         />
         <path
           d={`M${x - r} ${y}a${r} ${rimDepth} 0 0 0 ${2 * r} 0`}
@@ -311,11 +315,10 @@ function Court({
 }
 
 function normalized(event: PointerEvent<SVGSVGElement>): Point {
-  const rect = event.currentTarget.getBoundingClientRect();
-  return {
-    x: (event.clientX - rect.left) / rect.width,
-    y: (event.clientY - rect.top) / rect.height,
-  };
+  const matrix = event.currentTarget.getScreenCTM();
+  const point = new DOMPoint(event.clientX, event.clientY);
+  const local = matrix ? point.matrixTransform(matrix.inverse()) : point;
+  return { x: local.x / W, y: local.y / H };
 }
 
 export function BucketCourt({
@@ -324,21 +327,20 @@ export function BucketCourt({
   slot,
   deadline,
   expired,
-  onFlightChange,
   shoot,
 }: {
   player: BucketPlayer;
   totalAttempts: number | null;
   slot?: { ordinal: number; endsAt: string };
   deadline: number;
-  onFlightChange: (active: boolean) => void;
   expired: boolean;
   shoot: (shot: ShotRequest) => Promise<void>;
 }) {
   const [preview, setPreview] = useState<string>();
   const [flight, setFlight] = useState<{ trajectory: Flight; hoop: Hoop }>();
   const [frame, setFrame] = useState(0);
-  const [pending, setPending] = useState(false);
+  const [pendingId, setPendingId] = useState<string>();
+  const launchLock = useRef<string>(null);
   const [sent, setSent] = useState<ShotRequest>();
   const [miss, setMiss] = useState<string>();
   const held = useRef<{
@@ -349,11 +351,8 @@ export function BucketCourt({
     height: number;
   } | null>(null);
   const attempt = player.attempt;
-  const unresolved =
-    sent &&
-    player.lastShot?.id !== sent.attemptId &&
-    player.attempt?.id === sent.attemptId;
-  const ready = !expired && !pending && !flight && !unresolved ? attempt : null;
+  const ready =
+    !expired && !flight && pendingId !== attempt?.id ? attempt : null;
   const hoop = flight?.hoop ?? attempt?.hoop ?? centerHoop;
   const last = player.lastShot;
   const landing =
@@ -368,14 +367,13 @@ export function BucketCourt({
     const start = performance.now();
     const motion = matchMedia("(prefers-reduced-motion: reduce)").matches
       ? 350
-      : 710;
+      : 590;
     const trajectory = flight.trajectory;
     function animate(now: number) {
       const time = (now - start) / motion;
       if (time >= trajectory.duration) {
         setFlight(undefined);
         setFrame(0);
-        onFlightChange(false);
         return;
       }
       setFrame(time);
@@ -383,7 +381,7 @@ export function BucketCourt({
     }
     animation = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(animation);
-  }, [flight, onFlightChange]);
+  }, [flight]);
 
   function clearPointer(event: PointerEvent<SVGSVGElement>) {
     if (held.current?.pointer !== event.pointerId) return;
@@ -392,12 +390,14 @@ export function BucketCourt({
   }
 
   async function save(shot: ShotRequest) {
-    if (performance.now() >= deadline) return;
-    setPending(true);
+    setPendingId(shot.attemptId);
     try {
       await shoot(shot);
     } finally {
-      setPending(false);
+      if (launchLock.current === shot.attemptId) launchLock.current = null;
+      setPendingId((current) =>
+        current === shot.attemptId ? undefined : current,
+      );
     }
   }
 
@@ -409,6 +409,7 @@ export function BucketCourt({
     clearPointer(event);
     if (
       !ready ||
+      launchLock.current === attemptId ||
       ready.id !== attemptId ||
       Math.abs(rect.width - width) > 1 ||
       Math.abs(rect.height - height) > 1 ||
@@ -422,6 +423,7 @@ export function BucketCourt({
     );
     if (!shot) return;
     const submission = { ...shot, attemptId: ready.id, ordinal: ready.ordinal };
+    launchLock.current = ready.id;
     setSent(submission);
     setFrame(0);
     const trajectory = evaluateShot(shot, ready.hoop);
@@ -429,17 +431,18 @@ export function BucketCourt({
       const lateral = trajectory.targetX - ready.hoop.x;
       const depth = trajectory.targetDepth - ready.hoop.depth;
       setMiss(
-        Math.abs(lateral) * 1.75 > Math.abs(depth)
-          ? lateral < 0
-            ? "Wide left"
-            : "Wide right"
-          : depth < 0
-            ? "Short"
-            : "Long",
+        trajectory.rimContact
+          ? "Off the rim"
+          : Math.abs(lateral) * 1.75 > Math.abs(depth)
+            ? lateral < 0
+              ? "Wide left"
+              : "Wide right"
+            : depth < 0
+              ? "Short"
+              : "Long",
       );
     } else setMiss(undefined);
     setFlight({ trajectory, hoop: ready.hoop });
-    onFlightChange(true);
     void save(submission);
   }
 
@@ -480,14 +483,18 @@ export function BucketCourt({
         point={
           flight
             ? shotPoint(flight.trajectory, frame)
-            : attempt
+            : ready
               ? rest
               : undefined
         }
         preview={preview}
         turn={frame * 360}
         pulse={
-          confirmed?.made && (!flight || landing) ? confirmed.ordinal + 1 : 0
+          flight?.trajectory.made && landing
+            ? (sent?.ordinal ?? 0) + 1
+            : confirmed?.made && !flight
+              ? confirmed.ordinal + 1
+              : 0
         }
         onPointerDown={(event) => {
           if (
@@ -544,12 +551,18 @@ export function BucketCourt({
       <div className="shot-caption" aria-live="polite">
         {flight && !landing ? (
           <span>Shot in the air</span>
-        ) : pending ? (
+        ) : flight && landing ? (
+          <strong
+            className={flight.trajectory.made ? "shot-made" : "shot-missed"}
+          >
+            {flight.trajectory.made
+              ? "SWISH!"
+              : miss
+                ? `Missed · ${miss}`
+                : "Missed"}
+          </strong>
+        ) : pendingId && !confirmed ? (
           <span>Confirming shot…</span>
-        ) : unresolved && !expired ? (
-          <button type="button" onClick={() => void save(sent)}>
-            Retry shot
-          </button>
         ) : last ? (
           <strong className={last.made ? "shot-made" : "shot-missed"}>
             {last.made

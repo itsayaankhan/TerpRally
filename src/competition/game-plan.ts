@@ -53,7 +53,11 @@ export function demoBucketRound(): BucketBlitzRound {
     attempts: [
       { x: 0.5, y: 0.42, depth: 0.87, radius: 0.095 },
       ...hoops.slice(1),
-    ],
+    ].map((hoop) => ({
+      ...hoop,
+      radius: hoop.radius + 0.022,
+      ballClearance: true,
+    })),
   };
 }
 

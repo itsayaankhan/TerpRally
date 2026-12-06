@@ -32,7 +32,7 @@ export function TerpTakes({
     try {
       await requestData(`${path}/${action}`, {
         ...post(body),
-        signal: AbortSignal.timeout(4500),
+        timeoutMs: 4500,
       });
       if (action === "take") setSaved(true);
       else setVoted(matchup?.id);

@@ -22,8 +22,8 @@ The server stores made shots and integer precision from 0 to 1000. Precision onl
 
 ## Competition formats
 
-- **Quick Rally** preserves the five-second opening, five five-second Bucket Blitz windows, six-second transition, two 17-second Clutch Time plays and four-second reveal. The intended walkthrough is 74 seconds from Start, excluding manually managed registration.
-- **Full Halftime Rally** opens for five seconds, then schedules 60 seconds of Bucket Blitz, a five-second prompt introduction, 45 seconds to write, 55 seconds to vote, a three-second close, a five-second transition, three 20-second Clutch Time plays, and a four-second reveal. The intended walkthrough is 242 seconds from Start. Both formats use one server-owned timeline and keep their configuration for the life of the session.
+- **Quick Rally** uses a five-second opening, five five-second Bucket Blitz windows, a four-second transition, two 13-second Clutch Time plays (five and seven passes), and a four-second reveal. The intended walkthrough is 64 seconds from Start, excluding manually managed registration.
+- **Full Halftime Rally** opens for five seconds, then schedules 60 seconds of Bucket Blitz, a five-second prompt introduction, 45 seconds to write, 55 seconds to vote, a three-second close, a five-second transition, three 16-second Clutch Time plays (five, seven and nine passes), and a four-second reveal. The intended walkthrough is 230 seconds from Start. Both formats use one server-owned timeline and keep their configuration for the life of the session.
 
 ## Championship and reward
 

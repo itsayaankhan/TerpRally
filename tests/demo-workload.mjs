@@ -131,13 +131,18 @@ export async function runDemo(count) {
     assert.ok(
       round.every((state) => state.stageEndsAt === round[0].stageEndsAt),
     );
-    const payload = (attempt, center) => ({
-      attemptId: attempt.id,
-      ordinal: attempt.ordinal,
-      directionX: 0,
-      directionY: 1,
-      power: center ? (attempt.hoop.depth - 0.05) / 1.375 : 0.2,
-    });
+    const payload = (attempt, center) => {
+      const dx = center ? (attempt.hoop.x - 0.5) / 0.8 : 0;
+      const dy = center ? (attempt.hoop.depth - 0.05) / 1.375 : 0.2;
+      const power = Math.hypot(dx, dy);
+      return {
+        attemptId: attempt.id,
+        ordinal: attempt.ordinal,
+        directionX: dx / power,
+        directionY: dy / power,
+        power,
+      };
+    };
     await shoot(
       identities[1],
       payload(round[0].participant.attempt, true),
@@ -161,14 +166,21 @@ export async function runDemo(count) {
     assert.equal((await read()).bucket.completedAttempts, count - 1);
 
     const bucketEnd = Date.parse(round[0].stageEndsAt);
-    await delay(Math.max(0, bucketEnd - Date.now() - 500));
-    const near = await Promise.all(identities.slice(0, -1).map(read));
-    const buzzer = near.map((state) =>
-      payload(state.participant.attempt, false),
-    );
-    await Promise.all(
-      buzzer.map((shot, index) => shoot(identities[index], shot)),
-    );
+    for (let ordinal = 1; ordinal < 5; ordinal++) {
+      const firesAt =
+        ordinal === 4 ? bucketEnd - 500 : begins + 5000 * ordinal + 180;
+      await delay(Math.max(0, firesAt - Date.now()));
+      const current = await Promise.all(identities.slice(0, -1).map(read));
+      await Promise.all(
+        current.map((state, index) => {
+          const attempt = state.participant.attempt;
+          assert.equal(attempt.ordinal, ordinal);
+          const center =
+            index === 0 || (index > 1 && (ordinal + index) % 2 === 0);
+          return shoot(identities[index], payload(attempt, center));
+        }),
+      );
+    }
     await delay(Math.max(0, bucketEnd - Date.now() + 75));
     await shoot(
       identities.at(-1),
@@ -177,14 +189,14 @@ export async function runDemo(count) {
     );
     const transition = await read();
     assert.equal(transition.stage, "transition");
-    assert.equal(transition.bucket.completedAttempts, 2 * (count - 1));
+    assert.equal(transition.bucket.completedAttempts, 5 * (count - 1));
 
     const watch = await waitUntil(
       (state) => state.clutch?.part === "watch",
       identities[0],
     );
     const sequence = watch.clutch.shownSequence;
-    assert.equal(sequence.length, 4);
+    assert.equal(sequence.length, 5);
     assert.equal((await read()).clutch.shownSequence, null);
     await play(identities[0], 0, sequence, 409);
     const reproduction = await waitUntil(
@@ -201,7 +213,8 @@ export async function runDemo(count) {
         .slice(0, -1)
         .map((cookie, index) => play(cookie, 0, index ? wrong : sequence)),
     );
-    await play(identities[0], 0, sequence, 409);
+    await play(identities[0], 0, sequence);
+    await play(identities[0], 0, wrong, 409);
     assert.equal((await read(identities[0])).clutch.locked, true);
 
     const nextWatch = await waitUntil(
@@ -209,7 +222,7 @@ export async function runDemo(count) {
       identities[0],
     );
     const next = nextWatch.clutch.shownSequence;
-    assert.equal(next.length, 6);
+    assert.equal(next.length, 7);
     const untilEnd = Date.parse(nextWatch.clutch.endsAt);
     await delay(Math.max(0, untilEnd - Date.now() - 600));
     await Promise.all(
@@ -231,6 +244,7 @@ export async function runDemo(count) {
     );
     await delay(Math.max(0, untilEnd - Date.now() + 100));
     await play(identities.at(-1), 1, next, 409);
+    await play(identities[0], 1, next);
     const final = await Promise.all([...identities, undefined].map(read));
     const board = final.at(-1);
     const revealMs = Math.max(
@@ -250,7 +264,12 @@ export async function runDemo(count) {
         (state) => state.championship.winner === board.championship.winner,
       ),
     );
-    assert.ok(Math.abs(board.results[0].performance - 19 / 35) < 1e-10);
+    assert.equal(board.results[0].performance, 1);
+    assert.equal(board.results[0].baskets, 5);
+    assert.equal(
+      board.results.find((row) => row.displayName === "Player 2").baskets,
+      0,
+    );
     assert.deepEqual(
       board.results.slice(0, count - 1).map((row) => row.rank),
       Array.from({ length: count - 1 }, (_, index) => index + 1),
@@ -262,7 +281,7 @@ export async function runDemo(count) {
         .slice(0, -1)
         .every(
           (row) =>
-            row.completedAttempts === 2 && row.clutch.attemptedSequences === 2,
+            row.completedAttempts === 5 && row.clutch.attemptedSequences === 2,
         ),
     );
     const operatorResult = (await call(root + "?view=operator", { auth: true }))
@@ -281,7 +300,7 @@ export async function runDemo(count) {
     placed = {
       players: count,
       registrations: count,
-      acceptedShots: 2 * (count - 1),
+      acceptedShots: 5 * (count - 1),
       acceptedPlays: 2 * (count - 1),
       phasePropagationMs,
       revealMs,

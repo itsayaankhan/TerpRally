@@ -282,6 +282,46 @@ test(
       assert.equal(rows[0].numerator, 40);
       assert.equal(rows[0].denominator, 350);
       assert.ok(rows[0].reward);
+      const single = await fixture("ABCEFG", false, [
+        { name: "Solo", baskets: 1 },
+      ]);
+      const play = Array.from({ length: 9 }, (_, index) =>
+        index % 2 ? "left-corner" : "right-corner",
+      );
+      const save = async (values, opens, closes, ordinal = 0) =>
+        (
+          await db.query(
+            "select rally.save_clutch_play($1,$2,$3,$4::jsonb,$5,$6,$7) as outcome",
+            [
+              single.id,
+              "1".padStart(64, "0"),
+              ordinal,
+              JSON.stringify(values),
+              4,
+              opens.toISOString(),
+              closes.toISOString(),
+            ],
+          )
+        ).rows[0].outcome;
+      const before = new Date(Date.now() - 60_000);
+      const after = new Date(Date.now() + 60_000);
+      assert.deepEqual(
+        await Promise.all([
+          save(play, before, after),
+          save(play, before, after),
+        ]),
+        ["ok", "ok"],
+      );
+      assert.equal(
+        await save(["free-throw", ...play.slice(1)], before, after),
+        "duplicate",
+      );
+      assert.equal(await save(play, new Date(0), before, 1), "closed");
+      const soloResults = await finish(single.id);
+      assert.equal(soloResults.length, 1);
+      assert.ok(soloResults[0].reward);
+      assert.equal(await save(play, new Date(0), before), "ok");
+      assert.deepEqual(await finish(single.id), soloResults);
       const empty = await fixture("ABCDEQ", true, [{ name: "Skipped" }]);
       assert.deepEqual(await finish(empty.id), []);
     } finally {

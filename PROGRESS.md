@@ -1,5 +1,13 @@
 # TerpRally progress
 
+## Gameplay refinement
+
+- Reproduced the expired final Clutch Time court on the prior checkpoint by returning HTTP 503 on the player's result reads. A failed refresh preserved the last playable snapshot and displayed the fetch error inside the expired court. The unaffected stadium reached results. The original incident's upstream 503 has not reproduced on the local database without injection.
+- Expired screens now leave gameplay at the synchronized deadline. After three consecutive read failures the app offers Reconnect, which restores the same player and server state. Clutch Time accepts identical retries even after finalization. Changed payloads still fail.
+- Bucket Blitz automatically replenishes the ball at each of the five authoritative shot windows. Swipe coordinates follow the SVG view box, animation starts on release, and rendered rim clearance and edge rebounds use the same geometry as authoritative scoring. The imposed timing and frozen historical plans are preserved.
+- New Quick Rally sessions use five- and seven-pass plays in 13-second slots and a 64-second reveal schedule. The final browser run reached the reveal in 64.0 seconds. Full Halftime Rally uses five-, seven-, and nine-pass plays in 16-second slots and a 230-second reveal schedule. The three-profile browser rehearsal reached the reveal in 230.2 seconds, including moderation retry, private voting, objective gameplay, and winner-only reward access.
+- Local production Quick workloads with 3, 30, and 45 players passed with zero unexpected HTTP or polling failures and saved 10, 145, and 220 shots across all five windows. The 30-player Full workload saved 30 takes, 150 votes, and 90 memory plays with zero unexpected HTTP failures. See the system design for latency and limitations.
+
 ## Stage 3
 
 - Quick Rally retains Bucket Blitz, Clutch Time, the championship reveal and the existing 74-second schedule.

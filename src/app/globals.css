@@ -424,11 +424,6 @@ a:not(.brand) {
   text-align: center;
 }
 
-.shot-caption button {
-  color: #ffdf91;
-  text-decoration: underline;
-  min-height: 2.75rem;
-}
 .shot-made {
   color: #ffd36b;
   letter-spacing: 0.09em;
@@ -884,4 +879,23 @@ a:not(.brand) {
 .takes-moderation li {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+}
+
+.clutch-phase {
+  color: #ffd46f;
+  letter-spacing: 0.08em;
+  margin-inline-end: 0.35rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ball-ready {
+    animation: ball-replenish 180ms ease-out;
+  }
+
+  @keyframes ball-replenish {
+    from {
+      opacity: 0.35;
+      transform: translateY(8px) scale(0.88);
+    }
+  }
 }

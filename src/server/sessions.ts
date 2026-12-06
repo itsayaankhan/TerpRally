@@ -160,6 +160,13 @@ function unavailable(error: unknown) {
   console.error(
     "TerpRally session unavailable",
     error instanceof Error ? error.name : "Unknown error",
+    error instanceof Error &&
+      "code" in error &&
+      typeof error.code === "string" &&
+      /^[A-Z0-9]{5}$/.test(error.code)
+      ? { sqlState: error.code }
+      : undefined,
+    error instanceof Error ? error.stack?.split("\n").slice(1, 4) : undefined,
   );
   return fail("The session is temporarily unavailable.", 503);
 }
@@ -207,7 +214,7 @@ export async function createSession(request: NextRequest) {
       ...(mode === "standard"
         ? takesRounds(prompts[randomInt(prompts.length)])
         : []),
-      { game: "transition", seconds: mode === "accelerated" ? 6 : 5 },
+      { game: "transition", seconds: mode === "accelerated" ? 4 : 5 },
       clutchRound(mode === "standard", randomInt, mode === "accelerated"),
     ];
     const db = await database();

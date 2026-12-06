@@ -22,8 +22,8 @@ Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, and
 
 1. Open [presenter controls](http://localhost:3000/presenter), unlock them, select **Quick Rally** or **Full Halftime Rally**, and create an event.
 2. Open the presentation board in its own tab. Scan its QR or follow the join link in separate browser profiles. Confirm the real participant count.
-3. Press **Start halftime** once. Swipe upward from the ball. One shot becomes available in each five-second window. The five windows last 25 seconds in Quick Rally and 60 seconds in Full Halftime Rally.
-4. After the six-second transition, watch each play and tap the spots in order. Use **Lock play**. Clutch Time has a four-pass play and a six-pass play within 34 seconds.
+3. Press **Start halftime** once. Swipe upward from the ball. The ball arrives automatically for each window. Quick Rally has five five-second windows and Full Halftime Rally has five twelve-second windows.
+4. When Clutch Time starts, watch each pass, tap the spots in order, and use **Lock play**. Quick Rally has five- and seven-pass plays. Full Halftime Rally adds a nine-pass play.
 5. Compare the board’s winner with the presenter record. Only the winner’s player browser can view the private example reward reference.
 6. Create another event to play again. Use **Cancel session** if the active event needs to end early.
 

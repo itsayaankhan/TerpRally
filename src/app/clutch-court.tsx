@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { positions, type PositionId } from "@/competition/clutch-time";
 import type { ClutchState } from "@/competition/contracts";
 
@@ -21,6 +21,7 @@ export function ClutchCourt({
   const [chosen, setChosen] = useState<PositionId[]>([]);
   const [saving, setSaving] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const inFlight = useRef(false);
   const elapsed = now - Date.parse(play.cueAt);
   const cueIndex = Math.floor(elapsed / play.cueMs);
   const flashing = elapsed >= 0 && elapsed % play.cueMs < play.cueMs * 0.77;
@@ -30,8 +31,10 @@ export function ClutchCourt({
       : undefined;
   const prior =
     active && cueIndex > 0 ? play.shownSequence?.[cueIndex - 1] : undefined;
-  const from = prior
-    ? byId.get(prior)
+  const from = active
+    ? prior
+      ? byId.get(prior)
+      : { x: 50, y: 92 }
     : chosen.length > 1
       ? byId.get(chosen.at(-2)!)
       : undefined;
@@ -48,17 +51,27 @@ export function ClutchCourt({
     now < Date.parse(play.endsAt);
 
   async function lock() {
-    if (!submit || !canPlay || saving || chosen.length !== play.length) return;
+    if (
+      !submit ||
+      !canPlay ||
+      inFlight.current ||
+      chosen.length !== play.length
+    )
+      return;
+    inFlight.current = true;
     setSaving(true);
     try {
       if (await submit(play.ordinal, chosen)) setAccepted(true);
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
 
   const caption = locked
-    ? "Play locked"
+    ? play.ordinal + 1 < play.count
+      ? `Play locked · Next play in ${Math.max(1, Math.ceil((Date.parse(play.endsAt) - now) / 1000))}s`
+      : "Play locked · Final whistle ahead"
     : play.part === "prepare"
       ? "Get ready"
       : play.part === "watch"
@@ -212,11 +225,12 @@ export function ClutchCourt({
                 disabled={!canPlay || saving || chosen.length >= play.length}
                 className={`court-spot${active === position.id ? " lit" : ""}${selection >= 0 ? " selected" : ""}`}
                 style={{ left: `${position.x}%`, top: `${position.y}%` }}
-                onClick={() =>
+                onClick={() => {
+                  if (!canPlay || inFlight.current) return;
                   setChosen((previous) =>
                     [...previous, position.id].slice(0, play.length),
-                  )
-                }
+                  );
+                }}
               >
                 {active === position.id ? (
                   <span className="pass-ball" />
@@ -231,7 +245,18 @@ export function ClutchCourt({
         </div>
         {!board && (
           <div className="clutch-controls">
-            <p role="status">{saving ? "Saving play…" : caption}</p>
+            <p role="status">
+              {!saving && (
+                <strong className="clutch-phase">
+                  {locked
+                    ? "SAVED"
+                    : play.part === "reproduce"
+                      ? "EXECUTE"
+                      : "WATCH"}
+                </strong>
+              )}
+              {saving ? "Saving play…" : caption}
+            </p>
             {canPlay && (
               <div>
                 <button

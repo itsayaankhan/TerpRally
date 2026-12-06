@@ -4,6 +4,7 @@ import {
   clutchWindow,
   correctPrefix,
   isReproduction,
+  isClutchRound,
   type ClutchRound,
 } from "@/competition/clutch-time";
 import type { ClutchState } from "@/competition/contracts";
@@ -14,7 +15,8 @@ import { digest } from "./presenter";
 export function clutchPlan(plan: GamePlan, startsAt: number) {
   let start = startsAt;
   for (const round of plan) {
-    if (round.game === "clutchTime") return { round, start };
+    if (round.game === "clutchTime")
+      return isClutchRound(round) ? { round, start } : null;
     start += round.seconds * 1000;
   }
   return null;
@@ -77,7 +79,8 @@ export async function saveClutchPlay(
   if (!clutch) return "missing";
   const expected = clutch.round.sequences[ordinal];
   const window = clutchWindow(clutch.round, clutch.start, ordinal);
-  if (!window || !isReproduction(values, expected.length)) return "invalid";
+  if (!window || !expected || !isReproduction(values, expected.length))
+    return "invalid";
   const [saved] = await db.query<{ outcome: string }>(
     "select rally.save_clutch_play($1, $2, $3, $4::jsonb, $5, $6, $7) as outcome",
     [

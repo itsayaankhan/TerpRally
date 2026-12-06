@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   ballAt,
+  ballRadius,
+  courtWidth,
+  projectCourt,
+  rimHeight,
+  rimStroke,
+  shotPoint,
   evaluateShot,
   gestureShot,
   isShotInput,
@@ -126,4 +132,30 @@ test("the demo gives every participant five independent half-open shot windows",
   }
   assert.equal(shotSlot(demo, start, start + 25000), null);
   assert.equal(bucketHoop(demo, 5), undefined);
+});
+
+test("new sessions account for ball clearance at the descending rim crossing", () => {
+  const rim = demoBucketRound().attempts[4];
+  const y = (rim.depth - 0.05) / (2 * 1.375);
+  const shoot = (x, depth = y) =>
+    evaluateShot(gestureShot((x - 0.5) / 1.6, depth), rim);
+  const center = shoot(rim.x);
+  assert.equal(center.made, true);
+  assert.equal(center.precision, 1000);
+  const crossing = shotPoint(center, 1);
+  const rimCenter = projectCourt(rim.x, rim.depth, rimHeight);
+  assert.ok(Math.abs(crossing.y - rimCenter.y) < 1e-12);
+  assert.ok(shotPoint(center, 0.99).y < crossing.y);
+  assert.ok(shotPoint(center, 1.01).y > crossing.y);
+
+  const clearance =
+    rim.radius - (ballRadius * crossing.scale + rimStroke / 2) / courtWidth;
+  assert.equal(shoot(rim.x + clearance).made, true);
+  const collision = shoot(rim.x + clearance + 0.003);
+  assert.equal(collision.made, false);
+  assert.equal(collision.rimContact, true);
+  assert.ok(shotPoint(collision, 1.1).x > shotPoint(collision, 1).x);
+  assert.equal(shoot(rim.x - clearance - 0.003).made, false);
+  assert.equal(shoot(rim.x, y - 0.16).made, false);
+  assert.equal(shoot(rim.x, y + 0.13).made, false);
 });
