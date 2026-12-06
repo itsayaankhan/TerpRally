@@ -1,5 +1,10 @@
 # TerpRally progress
 
+## Development checkpoint
+
+- Quick Rally and Full Halftime Rally are playable from registration through scoring and private reward fulfillment. Bucket Blitz offers five synchronized shot windows, Clutch Time advances automatically, and Full Halftime Rally adds moderated Terp Takes and anonymous voting.
+- Formatting, lint, TypeScript, all 17 automated tests, and the production build passed on the current implementation. The browser and local concurrency results below document the gameplay rehearsal.
+
 ## Gameplay refinement
 
 - Reproduced the expired final Clutch Time court on the prior checkpoint by returning HTTP 503 on the player's result reads. A failed refresh preserved the last playable snapshot and displayed the fetch error inside the expired court. The unaffected stadium reached results. The original incident's upstream 503 has not reproduced on the local database without injection.
@@ -8,7 +13,7 @@
 - New Quick Rally sessions use five- and seven-pass plays in 13-second slots and a 64-second reveal schedule. The final browser run reached the reveal in 64.0 seconds. Full Halftime Rally uses five-, seven-, and nine-pass plays in 16-second slots and a 230-second reveal schedule. The three-profile browser rehearsal reached the reveal in 230.2 seconds, including moderation retry, private voting, objective gameplay, and winner-only reward access.
 - Local production Quick workloads with 3, 30, and 45 players passed with zero unexpected HTTP or polling failures and saved 10, 145, and 220 shots across all five windows. The 30-player Full workload saved 30 takes, 150 votes, and 90 memory plays with zero unexpected HTTP failures. See the system design for latency and limitations.
 
-## Stage 3
+## Stage 3 baseline
 
 - Quick Rally retains Bucket Blitz, Clutch Time, the championship reveal and the existing 74-second schedule.
 - Full Halftime Rally adds Terp Takes and finishes on a 242-second schedule. Its local prompt bank, phases, shot opportunities and memory plays are frozen per session.
@@ -16,7 +21,7 @@
 - Championship scoring applies the configured normalized components, coverage fallback, objective and game-specific tiebreakers, and transactional exact-tie resolution. The champion has a private reward screen. The presenter can record distribution once.
 - Display names and takes are screened locally. The presenter sees accepted takes and a rejection count without the rejected text.
 
-## Verified locally
+## Stage 3 baseline verification
 
 - Quick Rally production smoke and three-browser rehearsal passed. The browser walkthrough reached the reveal in 74.4 seconds.
 - Full Halftime Rally production API runs completed with 3, 4 and 30 distinct players and zero unexpected failures. The 30-player cohort saved 30 takes and 150 votes. Full exposure and latency results are in `docs/SYSTEM_DESIGN.md`.
