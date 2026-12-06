@@ -1,6 +1,6 @@
 # TerpRally progress
 
-## Stage 2
+## Stage 2 checkpoint before Stage 2.1
 
 - Bucket Blitz uses a court-first phone layout, immediate local flight, server-confirmed shot feedback, and shared perspective geometry for rendering and scoring. The opening basket uses a forgiving straight swipe. Later shots vary distance, angle, and tolerance. Retry resends the same attempt.
 - The synchronized session runs the opening countdown, Bucket Blitz, a five-second introduction, Clutch Time, and persisted development results. The presenter starts once. Prior sessions retain their original gameplay and results.
@@ -15,6 +15,11 @@
 - Played both games in three isolated Chrome profiles with 390 px and 360 px touch viewports and a desktop mouse. Verified the refresh and transition paths, visible memory cues and taps, an intentionally missed play, aggregate board updates, and final results. No uncaught browser exceptions were reported.
 - Fixed a presenter form-reuse issue found during visual review. Verified that the operator test token did not enter the public event title.
 - Timed Bucket Blitz browser verification covered five consecutive touch attempts, a miss, an accepted shot finishing after zero, no further submission at zero, the final score, and a fresh game with a reset timer and score.
+
+## Known issues for Stage 2.1
+
+- Bucket Blitz has reported intermittent shot submission failures. The local smoke tests cover normal, duplicate, and late submissions. The intermittent failure remains open.
+- The synchronized round transition works, but its visual polish and pacing need more work before the demo.
 
 ## Stage 3 handoff
 
