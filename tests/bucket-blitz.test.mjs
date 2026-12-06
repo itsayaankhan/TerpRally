@@ -6,10 +6,10 @@ import {
   gestureShot,
   isShotInput,
 } from "../src/competition/bucket-blitz.ts";
-import { gamePlan } from "../src/competition/game-plan.ts";
+import { bucketRound } from "../src/competition/game-plan.ts";
 import { gamePhase } from "../src/competition/timeline.ts";
 
-const [round] = gamePlan("accelerated");
+const round = bucketRound("accelerated");
 const hoop = { x: 0.5, y: 0.35, radius: 0.095 };
 const straight = { directionX: 0, directionY: 1, power: 0.9 };
 
@@ -70,8 +70,8 @@ test("gesture validation rejects non-finite, downward, malformed and out-of-rang
 });
 
 test("timing profiles expose equal shared configurations and half-open deadlines", () => {
-  const [standard] = gamePlan("standard");
-  assert.deepEqual(gamePlan("accelerated"), gamePlan("accelerated"));
+  const standard = bucketRound("standard");
+  assert.deepEqual(bucketRound("accelerated"), bucketRound("accelerated"));
   assert.equal(round.attempts.length, 3);
   assert.equal(standard.attempts.length, 5);
   assert.equal(round.seconds, 30);

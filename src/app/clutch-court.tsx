@@ -1,0 +1,231 @@
+"use client";
+
+import { useId, useState } from "react";
+import { positions, type PositionId } from "@/competition/clutch-time";
+import type { ClutchState } from "@/competition/contracts";
+
+const byId = new Map(positions.map((position) => [position.id, position]));
+
+export function ClutchCourt({
+  play,
+  now,
+  board,
+  submit,
+}: {
+  play: ClutchState;
+  now: number;
+  board: boolean;
+  submit?: (ordinal: number, positions: PositionId[]) => Promise<boolean>;
+}) {
+  const id = useId();
+  const [chosen, setChosen] = useState<PositionId[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  const elapsed = now - Date.parse(play.cueAt);
+  const cueIndex = Math.floor(elapsed / play.cueMs);
+  const flashing = elapsed >= 0 && elapsed % play.cueMs < play.cueMs * 0.77;
+  const active =
+    play.part === "watch" && flashing
+      ? play.shownSequence?.[cueIndex]
+      : undefined;
+  const prior =
+    active && cueIndex > 0 ? play.shownSequence?.[cueIndex - 1] : undefined;
+  const from = prior ? byId.get(prior) : undefined;
+  const to = active ? byId.get(active) : undefined;
+  const locked = accepted || play.locked;
+  const canPlay =
+    Boolean(submit) &&
+    play.part === "reproduce" &&
+    !locked &&
+    now < Date.parse(play.endsAt);
+
+  async function lock() {
+    if (!submit || !canPlay || saving || chosen.length !== play.length) return;
+    setSaving(true);
+    try {
+      if (await submit(play.ordinal, chosen)) setAccepted(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const caption = locked
+    ? "Play locked"
+    : play.part === "prepare"
+      ? "Get ready"
+      : play.part === "watch"
+        ? board
+          ? "Players are watching the play"
+          : "Watch the passes"
+        : play.part === "ready"
+          ? "Your turn is next"
+          : board
+            ? "Players are recreating the play"
+            : submit
+              ? "Tap the spots in order"
+              : "Registration has closed.";
+
+  return (
+    <section className={board ? "clutch-layout clutch-board" : "clutch-layout"}>
+      <div className="clutch-play">
+        <div className="arcade-hud">
+          <strong>
+            Play {play.ordinal + 1} of {play.count}
+          </strong>
+          {board ? (
+            <span>{play.completed} submitted</span>
+          ) : (
+            <span>
+              {play.part === "watch"
+                ? `${play.length} passes`
+                : `${locked ? play.length : chosen.length}/${play.length} spots`}
+            </span>
+          )}
+        </div>
+        <div className="clutch-court">
+          <svg viewBox="0 0 400 400" aria-hidden="true">
+            <defs>
+              <linearGradient id={`${id}-map`} x2="0" y2="1">
+                <stop stopColor="#58342f" />
+                <stop offset="1" stopColor="#291d28" />
+              </linearGradient>
+              <pattern
+                id={`${id}-planks`}
+                width="23"
+                height="400"
+                patternUnits="userSpaceOnUse"
+              >
+                <path
+                  d="M0 0v400M0 89h23m-23 166h23"
+                  stroke="#f6b582"
+                  strokeOpacity=".12"
+                />
+              </pattern>
+            </defs>
+            <rect width="400" height="400" fill="#1d121c" />
+            <rect
+              x="13"
+              y="15"
+              width="374"
+              height="370"
+              rx="7"
+              fill={`url(#${id}-map)`}
+              stroke="#f3d2aa"
+              strokeWidth="2"
+            />
+            <rect
+              x="13"
+              y="15"
+              width="374"
+              height="370"
+              fill={`url(#${id}-planks)`}
+            />
+            <path
+              d="M144 15h112v177H144Z"
+              fill="#8d263a"
+              fillOpacity=".73"
+              stroke="#f3d2aa"
+              strokeWidth="2"
+            />
+            <path
+              d="M144 192a56 55 0 0 0 112 0 M144 192a56 55 0 0 1 112 0 M47 15v66a153 153 0 0 0 306 0V15 M147 385a53 53 0 0 1 106 0"
+              fill="none"
+              stroke="#f3d2aa"
+              strokeWidth="2"
+            />
+            <path d="M172 42h56" stroke="#fff3db" strokeWidth="4" />
+            <circle
+              cx="200"
+              cy="56"
+              r="9"
+              stroke="#ffbf56"
+              strokeWidth="3"
+              fill="none"
+            />
+            {from && to && (
+              <line
+                x1={from.x * 4}
+                y1={from.y * 4}
+                x2={to.x * 4}
+                y2={to.y * 4}
+                stroke="#ffdb86"
+                strokeWidth="4"
+                strokeDasharray="6 7"
+                opacity=".8"
+              />
+            )}
+            {board && play.completed > 0 && (
+              <circle
+                key={play.completed}
+                className="clutch-board-pulse"
+                cx="200"
+                cy="230"
+                r="45"
+                fill="none"
+                stroke="#ffcc75"
+                strokeWidth="5"
+              />
+            )}
+          </svg>
+          {positions.map((position) => {
+            const selection = chosen.lastIndexOf(position.id);
+            return (
+              <button
+                type="button"
+                key={position.id}
+                aria-label={position.label}
+                disabled={!canPlay || saving || chosen.length >= play.length}
+                className={`court-spot${active === position.id ? " lit" : ""}${selection >= 0 ? " selected" : ""}`}
+                style={{ left: `${position.x}%`, top: `${position.y}%` }}
+                onClick={() =>
+                  setChosen((previous) =>
+                    [...previous, position.id].slice(0, play.length),
+                  )
+                }
+              >
+                {active === position.id ? (
+                  <span className="pass-ball" />
+                ) : selection >= 0 ? (
+                  selection + 1
+                ) : (
+                  <span className="spot-center" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {!board && (
+          <div className="clutch-controls">
+            <p role="status">{saving ? "Saving play…" : caption}</p>
+            {canPlay && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setChosen(chosen.slice(0, -1))}
+                  disabled={saving || chosen.length === 0}
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void lock()}
+                  disabled={saving || chosen.length !== play.length}
+                >
+                  Lock play
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {board && (
+        <aside className="clutch-board-copy">
+          <strong>{caption}</strong>
+          <p>
+            <b>{play.completed}</b> plays submitted
+          </p>
+        </aside>
+      )}
+    </section>
+  );
+}

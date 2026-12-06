@@ -69,6 +69,7 @@ body {
   padding: 0.35rem 0.6rem;
 }
 .matchup h1 {
+  overflow-wrap: anywhere;
   margin: 1.5rem 0 0.65rem;
   font-family: Impact, "Arial Narrow", sans-serif;
   font-weight: 900;
@@ -501,6 +502,181 @@ a:not(.brand) {
 @media (prefers-reduced-motion: reduce) {
   .swish-rim,
   .arena-callout {
+    animation: none;
+  }
+}
+
+.arcade-transition {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.65rem;
+  min-height: 50svh;
+  text-align: center;
+  background: radial-gradient(ellipse at center, #471828, transparent 69%);
+}
+
+.arcade-transition h2 {
+  font:
+    900 clamp(2.55rem, 12vw, 6rem)/0.95 Impact,
+    "Arial Narrow",
+    sans-serif;
+  text-transform: uppercase;
+  color: #fff1dc;
+  animation: transition-title 500ms ease-out both;
+}
+
+.arcade-transition-ball {
+  color: #ffd36b;
+  font-size: 1.35rem;
+}
+.arcade-transition p {
+  max-width: 30ch;
+}
+@keyframes transition-title {
+  from {
+    opacity: 0;
+    transform: translateY(0.38rem) scale(0.96);
+  }
+}
+
+.clutch-play {
+  width: min(100%, 52svh, 28rem);
+  margin-inline: auto;
+}
+.clutch-court {
+  position: relative;
+  aspect-ratio: 1;
+}
+.clutch-court svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 0.65rem;
+}
+.clutch-play .arcade-hud {
+  max-width: none;
+}
+
+.court-spot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: clamp(2.75rem, 13%, 3.75rem);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #cab391;
+  background: #301e2b;
+  color: #fff0d9;
+  font-weight: 900;
+  touch-action: manipulation;
+}
+
+.court-spot:not(:disabled) {
+  cursor: pointer;
+}
+.court-spot:not(:disabled):active {
+  transform: translate(-50%, -50%) scale(0.9);
+}
+.court-spot.selected {
+  background: #ad2449;
+  border-color: #ffdd87;
+}
+.court-spot.lit,
+.pass-ball {
+  background: #ffd46f;
+  border-color: #fff1c3;
+}
+.court-spot.lit {
+  box-shadow: 0 0 0 0.35rem #ffae4a52;
+}
+.pass-ball {
+  width: 45%;
+  aspect-ratio: 1;
+  border: 2px solid #8e351d;
+  border-radius: 50%;
+}
+.spot-center {
+  width: 18%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #d5ad89;
+}
+
+.clutch-controls {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+  text-align: center;
+  font-size: 0.92rem;
+}
+
+.clutch-controls div {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 0.5rem;
+}
+.clutch-controls button {
+  min-height: 2.8rem;
+  background: #352332;
+  border: 1px solid #a87e60;
+  border-radius: 0.4rem;
+  font-weight: 800;
+}
+.clutch-controls button:last-child {
+  background: #edbd63;
+  color: #221626;
+}
+.clutch-controls button:disabled {
+  opacity: 0.44;
+}
+
+.clutch-board {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(9rem, 2fr);
+  align-items: center;
+  gap: clamp(0.5rem, 3vw, 2rem);
+}
+
+.clutch-board .clutch-play {
+  width: min(100%, 64svh, 36rem);
+}
+.clutch-board .court-spot {
+  width: 11%;
+}
+.clutch-board-copy {
+  font-size: clamp(1rem, 3vw, 2.5rem);
+}
+.clutch-board-copy b {
+  color: #ffd36b;
+}
+.clutch-board-copy p {
+  margin-top: 1rem;
+}
+.clutch-board-pulse {
+  opacity: 0;
+  transform-origin: center;
+  animation: clutch-pulse 750ms ease-out;
+}
+@keyframes clutch-pulse {
+  from {
+    opacity: 0.95;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+.result-clutch {
+  display: block;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcade-transition h2,
+  .clutch-board-pulse {
     animation: none;
   }
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import { test } from "node:test";
+import { positions } from "../src/competition/clutch-time.ts";
 import { evaluateShot } from "../src/competition/bucket-blitz.ts";
 
 const base = process.env.TERPRALLY_TEST_URL ?? "http://localhost:3000";
@@ -40,7 +41,17 @@ function waitPast(state) {
   );
 }
 
-test("three players share a Bucket Blitz round with authoritative immutable results", async () => {
+async function until(snapshot, predicate, timeout = 18_000) {
+  const expiresAt = Date.now() + timeout;
+  while (Date.now() < expiresAt) {
+    const state = await snapshot();
+    if (predicate(state)) return state;
+    await setTimeout(120);
+  }
+  assert.fail("Expected synchronized phase did not arrive before timeout.");
+}
+
+test("three players complete two games with synchronized private play and immutable results", async () => {
   assert.ok(operator, "Set DEMO_OPERATOR_TOKEN for the app and test process.");
   assert.equal((await request(root, { method: "POST", body: {} })).status, 401);
   assert.equal((await request("/api/presenter")).status, 401);
@@ -236,21 +247,107 @@ test("three players share a Bucket Blitz round with authoritative immutable resu
     (await shoot(others[0].participant.attempt.id, identities[1])).status,
     409,
   );
+  const transition = await board();
+  assert.equal(transition.stage, "transition");
+  assert.equal(transition.results, null);
+  assert.equal((await read(identities[0])).stageEndsAt, transition.stageEndsAt);
+
+  const player = (index) => () => read(identities[index]);
+  const play = (ordinal, values, cookie, target = path) =>
+    request(target + "/play", {
+      method: "POST",
+      cookie,
+      body: { ordinal, positions: values, correctPrefix: 999 },
+    });
+  const [watchA, watchB, watchC] = await Promise.all(
+    [0, 1, 2].map((index) =>
+      until(player(index), (state) => state.clutch?.part === "watch"),
+    ),
+  );
+  const pattern = watchA.clutch.shownSequence;
+  assert.equal(pattern.length, 3);
+  for (const state of [watchB, watchC]) {
+    assert.deepEqual(state.clutch.shownSequence, pattern);
+    assert.equal(state.clutch.cueAt, watchA.clutch.cueAt);
+    assert.equal(state.stageEndsAt, watchA.stageEndsAt);
+  }
+  assert.equal((await board()).clutch.shownSequence, null);
+  assert.equal((await play(0, pattern, identities[0])).status, 409);
+  assert.equal(
+    (await play(0, ["unknown", ...pattern.slice(1)], identities[0])).status,
+    400,
+  );
+  assert.equal(
+    (await play(0, [...pattern, pattern[0]], identities[0])).status,
+    400,
+  );
+
+  const reproduce = await until(
+    player(0),
+    (state) => state.clutch?.part === "reproduce",
+  );
+  assert.equal(reproduce.clutch.shownSequence, null);
+  const different = positions.find((position) => position.id !== pattern[1]).id;
+  const submissions = await Promise.all([
+    play(0, pattern, identities[0]),
+    play(0, pattern, identities[0]),
+  ]);
+  assert.deepEqual(
+    submissions.map((response) => response.status).sort(),
+    [200, 409],
+  );
+  assert.equal((await read(identities[0])).clutch.locked, true);
+  assert.equal(
+    (
+      await data(
+        await play(0, [pattern[0], different, pattern[2]], identities[1]),
+      )
+    ).clutch.locked,
+    true,
+  );
+  assert.equal((await board()).clutch.completed, 2);
+  assert.equal((await board()).results, null);
+
+  const next = await until(
+    player(0),
+    (state) => state.clutch?.ordinal === 1 && state.clutch?.part === "watch",
+  );
+  const nextPattern = next.clutch.shownSequence;
+  assert.equal(nextPattern.length, 4);
+  assert.equal((await play(0, pattern, identities[2])).status, 409);
+  assert.equal((await board()).clutch.shownSequence, null);
+  await until(player(2), (state) => state.clutch?.part === "reproduce");
+  const miss = positions.find((position) => position.id !== nextPattern[0]).id;
+  await data(await play(1, [miss, ...nextPattern.slice(1)], identities[2]));
+  await data(await play(1, nextPattern, identities[0]));
+  assert.equal((await board()).clutch.completed, 4);
+
+  await waitPast(next);
+  assert.equal((await play(1, nextPattern, identities[1])).status, 409);
   const [results, ...players] = await Promise.all([
     board(),
     ...identities.map(read),
   ]);
   assert.equal(results.stage, "results");
+  assert.equal(results.clutchTotalPositions, 7);
   assert.deepEqual(
-    results.results.map(({ baskets, completedAttempts }) => [
-      baskets,
-      completedAttempts,
-    ]),
-    [
-      [1, 3],
-      [1, 1],
-      [0, 1],
-    ],
+    Object.fromEntries(
+      results.results.map((row) => [
+        row.displayName,
+        [
+          row.baskets,
+          row.completedAttempts,
+          row.clutch.correctPositions,
+          row.clutch.perfectSequences,
+          row.clutch.attemptedSequences,
+        ],
+      ]),
+    ),
+    {
+      "Judge One": [1, 3, 7, 2, 2],
+      "Judge Two": [0, 1, 1, 0, 1],
+      "Judge Three": [1, 1, 0, 0, 1],
+    },
   );
   for (const [index, player] of players.entries()) {
     assert.equal(

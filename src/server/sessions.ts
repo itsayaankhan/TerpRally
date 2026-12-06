@@ -11,7 +11,9 @@ import { database } from "./db";
 import { authorized, digest } from "./presenter";
 import { bucketSnapshot, saveBucketShot, type SessionRow } from "./bucket";
 import { isShotInput } from "@/competition/bucket-blitz";
-import { gamePlan } from "@/competition/game-plan";
+import { saveClutchPlay } from "./clutch";
+import { clutchRound, isReproduction } from "@/competition/clutch-time";
+import { bucketRound, type GamePlan } from "@/competition/game-plan";
 
 const cookieName = "terprally_player";
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -187,6 +189,11 @@ export async function createSession(request: NextRequest) {
     if (!title)
       return fail("Enter an event title with 2–80 visible characters.", 400);
 
+    const plan: GamePlan = [
+      bucketRound(mode),
+      { game: "transition", seconds: 5 },
+      clutchRound(mode === "standard", randomInt),
+    ];
     const db = await database();
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const code = Array.from(
@@ -207,7 +214,7 @@ export async function createSession(request: NextRequest) {
             reward,
             demonstration.rewardNote,
             title,
-            JSON.stringify(gamePlan(mode)),
+            JSON.stringify(plan),
           ],
         );
         return respond(
@@ -234,7 +241,7 @@ export async function createSession(request: NextRequest) {
   }
 }
 
-type SessionAction = "read" | "join" | "answer" | "start" | "shot";
+type SessionAction = "read" | "join" | "answer" | "start" | "shot" | "play";
 
 export async function handleSession(
   request: NextRequest,
@@ -335,6 +342,39 @@ export async function handleSession(
           return fail("This shooting attempt is unavailable.", 400);
         default:
           throw new Error("Unexpected shot outcome.");
+      }
+    }
+
+    if (action === "play") {
+      if (!token) return fail("Open the player lobby first.", 400);
+      const input = await json(request);
+      if (
+        !input ||
+        typeof input.ordinal !== "number" ||
+        !Number.isInteger(input.ordinal) ||
+        input.ordinal < 0 ||
+        input.ordinal >= 3 ||
+        !isReproduction(input.positions)
+      ) {
+        return fail("Send a valid Clutch Time play.", 400);
+      }
+      switch (
+        await saveClutchPlay(code, token, input.ordinal, input.positions)
+      ) {
+        case "ok":
+          break;
+        case "missing":
+          return fail("Clutch Time is unavailable.", 404);
+        case "closed":
+          return fail("This play is outside its submission window.", 409);
+        case "duplicate":
+          return fail("This play is already locked.", 409);
+        case "not_joined":
+          return fail("Join the session before submitting.", 403);
+        case "invalid":
+          return fail("Use the required number of court positions.", 400);
+        default:
+          throw new Error("Unexpected Clutch Time submission outcome.");
       }
     }
 

@@ -1,12 +1,13 @@
 import "server-only";
 import { evaluateShot } from "@/competition/bucket-blitz";
 import type {
-  BucketSessionState,
+  ArcadeSessionState,
   Mode,
   ShotRequest,
 } from "@/competition/contracts";
 import type { GamePlan } from "@/competition/game-plan";
 import { gamePhase } from "@/competition/timeline";
+import { clutchPlan, clutchSnapshot } from "./clutch";
 import { database } from "./db";
 import { digest } from "./presenter";
 
@@ -35,13 +36,29 @@ export async function bucketSnapshot(
   session: SessionRow,
   plan: GamePlan,
   token?: string,
-): Promise<BucketSessionState> {
+): Promise<ArcadeSessionState> {
   const db = await database();
   const phase = gamePhase(
     session.starts_at?.getTime() ?? null,
     session.server_now.getTime(),
     plan,
   );
+  const memory = clutchPlan(plan, session.starts_at?.getTime() ?? 0);
+  const clutch =
+    memory && phase.stage === "clutchTime"
+      ? await clutchSnapshot(
+          session.id,
+          memory.round,
+          memory.start,
+          session.server_now.getTime(),
+          token,
+        )
+      : null;
+  const clutchTotalPositions =
+    memory?.round.sequences.reduce(
+      (total, sequence) => total + sequence.length,
+      0,
+    ) ?? null;
   const finished = phase.stage === "results";
   if (finished && !session.finalized_at) {
     const [result] = await db.query<{ ok: boolean }>(
@@ -98,17 +115,28 @@ export async function bucketSnapshot(
         completedAttempts: number;
         precisionTotal: number;
         yours: boolean;
+        correctPositions: number;
+        perfectSequences: number;
+        attemptedSequences: number;
       }>(
         `select p.display_name as "displayName", score.points as baskets,
        count(s.ordinal)::int as "completedAttempts", coalesce(sum(s.precision), 0)::int as "precisionTotal",
-       p.identity_hash = $2 as yours
+       p.identity_hash = $2 as yours,
+       memory.correct as "correctPositions", memory.perfect as "perfectSequences",
+       memory.attempted as "attemptedSequences"
        from rally.scores score
        join rally.session_participants p on p.id = score.participant_id
        left join rally.bucket_shots s on s.participant_id = p.id
+       cross join lateral (
+         select coalesce(sum(c.correct_prefix), 0)::int as correct,
+           (count(*) filter (where c.correct_prefix = jsonb_array_length(c.positions)))::int as perfect,
+           count(*)::int as attempted
+         from rally.clutch_submissions c where c.participant_id = p.id
+       ) memory
        where score.session_id = $1
-       group by p.id, score.points
-       order by score.points desc, p.display_name, p.id`,
-        [session.id, token ? digest(token) : ""],
+       group by p.id, score.points, memory.correct, memory.perfect, memory.attempted
+       order by case when $3::boolean then 0 else score.points end desc, p.display_name, p.id`,
+        [session.id, token ? digest(token) : "", Boolean(memory)],
       )
     : null;
   return {
@@ -169,7 +197,22 @@ export async function bucketSnapshot(
             completedAttempts: activity.attempts,
             baskets: activity.baskets,
           },
-    results,
+    clutch,
+    clutchTotalPositions,
+    results:
+      results?.map(
+        ({
+          correctPositions,
+          perfectSequences,
+          attemptedSequences,
+          ...result
+        }) => ({
+          ...result,
+          clutch: memory
+            ? { correctPositions, perfectSequences, attemptedSequences }
+            : null,
+        }),
+      ) ?? null,
   };
 }
 

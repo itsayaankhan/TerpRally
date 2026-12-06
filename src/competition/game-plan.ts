@@ -1,3 +1,4 @@
+import type { ClutchRound } from "./clutch-time.ts";
 import type { Hoop } from "./bucket-blitz.ts";
 import type { Mode } from "./contracts.ts";
 
@@ -8,7 +9,9 @@ export interface BucketBlitzRound {
 }
 
 // The ordered plan can carry other round types as those games are implemented.
-export type GamePlan = [BucketBlitzRound];
+export type ArcadeRound =
+  BucketBlitzRound | ClutchRound | { game: "transition"; seconds: number };
+export type GamePlan = [BucketBlitzRound, ...ArcadeRound[]];
 
 const hoops: Hoop[] = [
   { x: 0.5, y: 0.42, depth: 0.78, radius: 0.085 },
@@ -18,12 +21,10 @@ const hoops: Hoop[] = [
   { x: 0.64, y: 0.32, depth: 1.02, radius: 0.061 },
 ];
 
-export function gamePlan(mode: Mode): GamePlan {
-  return [
-    {
-      game: "bucketBlitz",
-      seconds: mode === "standard" ? 60 : 30,
-      attempts: hoops.slice(0, mode === "standard" ? 5 : 3),
-    },
-  ];
+export function bucketRound(mode: Mode): BucketBlitzRound {
+  return {
+    game: "bucketBlitz",
+    seconds: mode === "standard" ? 60 : 30,
+    attempts: hoops.slice(0, mode === "standard" ? 5 : 3),
+  };
 }

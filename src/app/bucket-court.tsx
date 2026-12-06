@@ -12,7 +12,7 @@ import {
 } from "@/competition/bucket-blitz";
 import type {
   BucketPlayer,
-  BucketSessionState,
+  ArcadeSessionState,
   BucketShot,
   ShotRequest,
 } from "@/competition/contracts";
@@ -474,7 +474,7 @@ export function BucketCourt({
 export function BucketBoard({
   activity,
 }: {
-  activity: NonNullable<BucketSessionState["bucket"]>;
+  activity: NonNullable<ArcadeSessionState["bucket"]>;
 }) {
   return (
     <div className="bucket-board">

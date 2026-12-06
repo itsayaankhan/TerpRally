@@ -1,0 +1,112 @@
+export const positions = [
+  { id: "left-corner", label: "Left corner", x: 13, y: 19 },
+  { id: "left-block", label: "Left block", x: 36, y: 31 },
+  { id: "right-block", label: "Right block", x: 64, y: 31 },
+  { id: "right-corner", label: "Right corner", x: 87, y: 19 },
+  { id: "left-wing", label: "Left wing", x: 19, y: 56 },
+  { id: "free-throw", label: "Free-throw line", x: 50, y: 50 },
+  { id: "right-wing", label: "Right wing", x: 81, y: 56 },
+  { id: "left-guard", label: "Left guard", x: 34, y: 80 },
+  { id: "right-guard", label: "Right guard", x: 66, y: 80 },
+] as const;
+
+export type PositionId = (typeof positions)[number]["id"];
+
+export interface ClutchRound {
+  game: "clutchTime";
+  seconds: number;
+  sequences: PositionId[][];
+  slotMs: number;
+  prepareMs: number;
+  leadMs: number;
+  cueMs: number;
+  settleMs: number;
+}
+
+export function clutchRound(
+  standard: boolean,
+  choose: (max: number) => number,
+): ClutchRound {
+  const lengths = standard ? [4, 5, 6] : [3, 4];
+  const slotMs = standard ? 20_000 : 17_000;
+  return {
+    game: "clutchTime",
+    seconds: (slotMs * lengths.length) / 1000,
+    sequences: lengths.map((length) => {
+      const sequence: PositionId[] = [];
+      for (let index = 0; index < length; index++) {
+        const available = positions.filter(
+          (position) => position.id !== sequence.at(-1),
+        );
+        sequence.push(available[choose(available.length)].id);
+      }
+      return sequence;
+    }),
+    slotMs,
+    prepareMs: 1300,
+    leadMs: 1150,
+    cueMs: 950,
+    settleMs: 650,
+  };
+}
+
+export function clutchWindow(
+  round: ClutchRound,
+  start: number,
+  ordinal: number,
+) {
+  const sequence = round.sequences[ordinal];
+  if (!sequence) return null;
+  const prepareAt = start + ordinal * round.slotMs;
+  const watchAt = prepareAt + round.prepareMs;
+  const cueAt = watchAt + round.leadMs;
+  const settleAt = cueAt + round.cueMs * sequence.length;
+  const reproduceAt = settleAt + round.settleMs;
+  return {
+    prepareAt,
+    watchAt,
+    cueAt,
+    settleAt,
+    reproduceAt,
+    endsAt: prepareAt + round.slotMs,
+  };
+}
+
+export function clutchPhase(round: ClutchRound, start: number, now: number) {
+  const ordinal = Math.floor((now - start) / round.slotMs);
+  if (ordinal < 0 || ordinal >= round.sequences.length) return null;
+  const window = clutchWindow(round, start, ordinal);
+  if (!window) return null;
+  const part =
+    now < window.watchAt
+      ? "prepare"
+      : now < window.settleAt
+        ? "watch"
+        : now < window.reproduceAt
+          ? "ready"
+          : "reproduce";
+  return { ordinal, part, ...window } as const;
+}
+
+export function isReproduction(
+  value: unknown,
+  length?: number,
+): value is PositionId[] {
+  return (
+    Array.isArray(value) &&
+    value.length >= 3 &&
+    value.length <= 6 &&
+    (length === undefined || value.length === length) &&
+    value.every((id) => positions.some((position) => position.id === id))
+  );
+}
+
+export function correctPrefix(
+  expected: readonly PositionId[],
+  received: readonly PositionId[],
+) {
+  let correct = 0;
+  while (correct < expected.length && expected[correct] === received[correct])
+    correct++;
+  return correct;
+}

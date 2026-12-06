@@ -32,24 +32,33 @@ export function gamePhase<Game extends string>(
   stage: "lobby" | Game | "results";
   stageEndsAt: string | null;
   roundIndex: number | null;
+  stageStartsAt: string | null;
 } {
   if (startsAt === null || now < startsAt) {
     return {
       stage: "lobby",
       stageEndsAt: startsAt === null ? null : new Date(startsAt).toISOString(),
       roundIndex: null,
+      stageStartsAt: null,
     };
   }
   let endsAt = startsAt;
   for (const [roundIndex, round] of plan.entries()) {
+    const beginsAt = endsAt;
     endsAt += round.seconds * 1000;
     if (now < endsAt) {
       return {
         stage: round.game,
         stageEndsAt: new Date(endsAt).toISOString(),
         roundIndex,
+        stageStartsAt: new Date(beginsAt).toISOString(),
       };
     }
   }
-  return { stage: "results", stageEndsAt: null, roundIndex: null };
+  return {
+    stage: "results",
+    stageEndsAt: null,
+    roundIndex: null,
+    stageStartsAt: null,
+  };
 }
