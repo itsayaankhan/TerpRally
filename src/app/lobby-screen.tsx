@@ -12,6 +12,8 @@ import { BucketBoard, BucketCourt } from "./bucket-court";
 import { Brand } from "./brand";
 import { post, requestData, RequestError } from "./session-client";
 
+import { TerpTakes } from "./terp-takes";
+
 export default function LobbyScreen({
   code,
   board = false,
@@ -153,7 +155,9 @@ export default function LobbyScreen({
     stage === "results"
       ? state?.format === "arcade"
         ? state.clutchTotalPositions
-          ? "Two-game results"
+          ? state.fullRally
+            ? "Three-game results"
+            : "Two-game results"
           : "Bucket Blitz results"
         : "Archived trivia results"
       : stage === "trivia"
@@ -307,6 +311,25 @@ export default function LobbyScreen({
           </strong>
           <p>Swipe up from the ball. Aim for the rim.</p>
         </section>
+      </ArcadeShell>
+    );
+  }
+
+  if (arcade?.takes) {
+    return (
+      <ArcadeShell
+        title="Terp Takes"
+        seconds={seconds}
+        board={board}
+        players={arcade.participantCount}
+      >
+        <TerpTakes
+          takes={arcade.takes}
+          stage={arcade.stage}
+          path={path}
+          board={board}
+          joined={Boolean(arcade.participant)}
+        />
       </ArcadeShell>
     );
   }
@@ -517,17 +540,21 @@ export default function LobbyScreen({
                 >
                   <p className="rules">
                     {arcade?.championshipDemo
-                      ? "Submit in both games to qualify for the example reward."
+                      ? arcade.fullRally
+                        ? "Play the objective games and take part in Terp Takes when voting counts to qualify."
+                        : "Submit in both games to qualify for the example reward."
                       : "Practice results show your baskets and remembered passes."}
                   </p>
                   {arcade?.championshipDemo && (
                     <details className="demo-rules">
                       <summary>How to win</summary>
                       <p>
-                        Baskets out of five and correct passes out of ten are
-                        weighted four to three. Ties go to more baskets, more
-                        perfect plays, then better made-shot precision. A secure
-                        draw resolves any remaining tie.
+                        {arcade.fullRally
+                          ? "Basketball, creativity and memory count for 40%, 30% and 30%. Submit a take and an assigned vote when available. If crowd coverage is too low, only the objective games count."
+                          : "Baskets out of five and correct passes out of ten are weighted four to three."}
+                        {
+                          " Ties go to combined objective performance, more baskets, more perfect plays, then better made-shot precision. A secure draw resolves any remaining tie."
+                        }
                       </p>
                     </details>
                   )}
@@ -549,6 +576,23 @@ export default function LobbyScreen({
         )}
         {arcade?.stage === "results" && arcade.results && (
           <>
+            {arcade.fullRally && (
+              <p className="rules">
+                {arcade.championship?.creativeScored
+                  ? "Terp Takes counted toward this championship."
+                  : "Terp Takes vote coverage was too low. The objective games determined placement."}
+              </p>
+            )}
+            {arcade.participant && arcade.championship && (
+              <p className="count">
+                {(() => {
+                  const rank = arcade.results.find((row) => row.yours)?.rank;
+                  return rank
+                    ? `Your placement · #${rank}`
+                    : "You did not qualify for a prize this rally.";
+                })()}
+              </p>
+            )}
             {arcade.championship ? (
               <section className="champion-reveal">
                 <p className="show-kicker">TERPRALLY CHAMPIONSHIP</p>
@@ -561,6 +605,15 @@ export default function LobbyScreen({
                     <strong>Your private reward reference</strong>
                     <br />
                     <code>{arcade.championship.rewardReference}</code>
+                    <span className="result-clutch">
+                      <Link href={`/play/${code}/reward`}>
+                        Open reward screen
+                      </Link>
+                    </span>
+                    <span className="result-clutch">
+                      Show this screen to the presenter to collect your example
+                      reward.
+                    </span>
                   </p>
                 )}
               </section>
@@ -592,6 +645,12 @@ export default function LobbyScreen({
                         <strong className="result-clutch">
                           {(result.performance * 100).toFixed(1)}% overall
                         </strong>
+                      )}
+                      {result.creativePerformance !== undefined && (
+                        <span className="result-clutch">
+                          {(result.creativePerformance * 100).toFixed(1)}%
+                          creative
+                        </span>
                       )}
                       {result.clutch && (
                         <span className="result-clutch">

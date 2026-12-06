@@ -1,0 +1,257 @@
+import assert from "node:assert/strict";
+import { setTimeout as wait } from "node:timers/promises";
+import { positions } from "../src/competition/clutch-time.ts";
+
+const base = process.env.TERPRALLY_TEST_URL ?? "http://localhost:3000";
+const operator = process.env.DEMO_OPERATOR_TOKEN;
+assert.ok(operator, "Set DEMO_OPERATOR_TOKEN.");
+
+async function run(count) {
+  const times = {
+    requests: [],
+    moderateAndSubmit: [],
+    votes: [],
+    finalReads: [],
+  };
+  async function call(
+    path,
+    { cookie, body, auth, status = 200, metric = "requests" } = {},
+  ) {
+    const start = performance.now();
+    const response = await fetch(new URL(path, base), {
+      method: body ? "POST" : "GET",
+      signal: AbortSignal.timeout(7000),
+      headers: {
+        ...(body ? { "content-type": "application/json" } : {}),
+        ...(cookie ? { cookie } : {}),
+        ...(auth ? { authorization: `Bearer ${operator}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const value = await response.json();
+    times[metric].push(performance.now() - start);
+    assert.equal(response.status, status, JSON.stringify({ path, value }));
+    return { value, cookie: response.headers.get("set-cookie")?.split(";")[0] };
+  }
+  const created = (
+    await call("/api/sessions", {
+      auth: true,
+      body: { mode: "standard" },
+      status: 201,
+    })
+  ).value;
+  const root = `/api/sessions/${created.code}`;
+  const get = async (cookie) =>
+    (await call(cookie ? root : root + "?view=board", { cookie })).value;
+  const query = async (predicate, cookie, timeout = 75_000) => {
+    const ends = Date.now() + timeout;
+    while (Date.now() < ends) {
+      const snap = await get(cookie);
+      if (predicate(snap)) return snap;
+      await wait(360);
+    }
+    assert.fail("Phase did not arrive.");
+  };
+  const act = (route, cookie, body, status = 200, metric) =>
+    call(root + "/" + route, { cookie, body, status, metric });
+  const players = await Promise.all(
+    Array.from({ length: count }, async (_, index) => {
+      const { cookie } = await call(root);
+      if (index === 0) await act("join", cookie, { displayName: "FUCK" }, 422);
+      await act("join", cookie, { displayName: `Player ${index + 1}` });
+      return cookie;
+    }),
+  );
+  assert.equal(new Set(players).size, count);
+  assert.equal((await get()).participantCount, count);
+  const opened = (await call(root + "/start", { auth: true, body: {} })).value;
+  const opening = Date.parse(opened.stageEndsAt);
+  const started = Date.parse(opened.serverNow);
+  await wait(Math.max(0, opening - Date.now() + 250));
+  const shots = await Promise.all(players.map(get));
+  await Promise.all(
+    shots.map((state, index) => {
+      const { ordinal, id, hoop } = state.participant.attempt;
+      return act("shot", players[index], {
+        attemptId: id,
+        ordinal,
+        directionX: 0,
+        directionY: 1,
+        power: index === 0 ? (hoop.depth - 0.05) / 1.375 : 0.2,
+      });
+    }),
+  );
+  const [live] = await Promise.all([
+    query((state) => state.stage === "takesSubmit"),
+    act("take", players[0], { text: "A turtle in a hat" }, 409),
+  ]);
+  await act("take", players[0], { text: "f.u.c.k" }, 422, "moderateAndSubmit");
+  const responses = players.map(
+    (_, index) => `A turtle who has ${index + 1} tiny hats.`,
+  );
+  await Promise.all(
+    players.map((cookie, index) =>
+      act("take", cookie, { text: responses[index] }, 200, "moderateAndSubmit"),
+    ),
+  );
+  await act("take", players[0], { text: "Another take" }, 409);
+  assert.equal((await get()).takes.responses, count);
+  const review = (await call(root + "?view=operator", { auth: true })).value
+    .takes.moderation;
+  assert.equal(review.rejected, 1);
+  assert.equal(review.entries.length, count);
+  assert.ok(!JSON.stringify(await get()).includes(responses[0]));
+  await call(root + "/hide", {
+    body: { id: review.entries[0].id },
+    status: 401,
+  });
+  await wait(Math.max(0, Date.parse(live.stageEndsAt) - Date.now() + 150));
+  await act("take", players[0], { text: "Past the deadline" }, 409);
+  const assigned = await Promise.all(
+    players.map((cookie) =>
+      query((state) => state.stage === "takesVote", cookie),
+    ),
+  );
+  const perVoter = count === 3 ? 1 : count === 4 ? 3 : 5;
+  assert.equal(assigned[0].takes.assigned, count * perVoter);
+  const exposures = Array(count).fill(0);
+  await Promise.all(
+    players.map(async (cookie, index) => {
+      let snapshot = assigned[index];
+      const seen = new Set();
+      for (let match = 0; match < perVoter; match++) {
+        const { id, left, right } = snapshot.takes.matchup;
+        assert.deepEqual(Object.keys(snapshot.takes.matchup).sort(), [
+          "id",
+          "left",
+          "right",
+        ]);
+        assert.ok(
+          left !== responses[index] &&
+            right !== responses[index] &&
+            left !== right,
+        );
+        assert.ok(!seen.has(id));
+        seen.add(id);
+        exposures[responses.indexOf(left)]++;
+        exposures[responses.indexOf(right)]++;
+        if (match === 0) assert.equal((await get(cookie)).takes.matchup.id, id);
+        const side = right === responses[0] ? "right" : "left";
+        await act("vote", cookie, { id, side }, 200, "votes");
+        if (match === 0 && index === 0)
+          await act("vote", cookie, { id, side }, 409, "votes");
+        snapshot = await get(cookie);
+      }
+      assert.equal(snapshot.takes.matchup, null);
+    }),
+  );
+  assert.ok(Math.max(...exposures) - Math.min(...exposures) <= 2);
+  const voting = await get();
+  assert.equal(voting.takes.votes, perVoter * count);
+  assert.equal(voting.takes.matchup, null);
+  assert.ok(!JSON.stringify(voting).includes(responses[0]));
+  await wait(Math.max(0, Date.parse(voting.stageEndsAt) - Date.now() + 8300));
+  const watch = await query(
+    (state) => state.clutch?.part === "watch",
+    players[0],
+    20_000,
+  );
+  const sequence = watch.clutch.shownSequence;
+  await query(
+    (state) => state.clutch?.part === "reproduce",
+    players[0],
+    12_000,
+  );
+  await Promise.all(
+    players.map((cookie, index) =>
+      act("play", cookie, {
+        ordinal: 0,
+        positions:
+          index === 0
+            ? sequence
+            : [
+                positions.find((point) => point.id !== sequence[0]).id,
+                ...sequence.slice(1),
+              ],
+      }),
+    ),
+  );
+  await wait(Math.max(0, Date.parse(watch.stageEndsAt) - Date.now() + 150));
+  const requestsStart = performance.now();
+  const results = await Promise.all(
+    players.map((cookie) =>
+      call(root, { cookie, metric: "finalReads" }).then(
+        (response) => response.value,
+      ),
+    ),
+  );
+  const finalizationBurstMs = Math.round(performance.now() - requestsStart);
+  assert.ok(
+    results.every(
+      (result) =>
+        result.championship.winner === "Player 1" &&
+        result.championship.creativeScored,
+    ),
+  );
+  assert.ok(results[0].championship.rewardReference);
+  assert.ok(
+    results
+      .slice(1)
+      .every((result) => result.championship.rewardReference === null),
+  );
+  assert.ok(
+    results[0].results.every(
+      (row) =>
+        row.rank &&
+        row.creativePerformance >= 0 &&
+        row.creativePerformance <= 1,
+    ),
+  );
+  const stadium = await get();
+  assert.equal(stadium.championship.rewardReference, null);
+  await act("distribute", players[0], {}, 401);
+  await call(root + "/distribute", { auth: true, body: {} });
+  const firstDistribution = (await get(players[0])).championship.distributedAt;
+  await call(root + "/distribute", { auth: true, body: {} });
+  assert.ok(firstDistribution);
+  assert.equal(
+    (await get(players[0])).championship.distributedAt,
+    firstDistribution,
+  );
+  assert.deepEqual((await get()).results, stadium.results);
+  const metrics = Object.fromEntries(
+    Object.entries(times).map(([key, raw]) => {
+      const ordered = raw.sort((a, b) => a - b);
+      return [
+        key,
+        {
+          median: Math.round(ordered[Math.ceil(ordered.length * 0.5) - 1]),
+          p95: Math.round(ordered[Math.ceil(ordered.length * 0.95) - 1]),
+          max: Math.round(ordered.at(-1)),
+        },
+      ];
+    }),
+  );
+  console.log(
+    JSON.stringify({
+      count,
+      registered: players.length,
+      submissions: responses.length,
+      votes: voting.takes.votes,
+      exposures: [Math.min(...exposures), Math.max(...exposures)],
+      completedExposures: exposures.reduce((a, b) => a + b, 0),
+      finalizationBurstMs,
+      revealMs: Date.parse(stadium.championship.revealAt) - started,
+      unexpected: 0,
+      metrics,
+    }),
+  );
+}
+
+const counts = (
+  process.argv.slice(2).length ? process.argv.slice(2) : [3, 4, 30]
+).map(Number);
+assert.ok(
+  counts.every((count) => Number.isInteger(count) && count >= 3 && count <= 60),
+);
+await Promise.all(counts.map(run));

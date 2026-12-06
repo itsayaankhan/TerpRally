@@ -8,6 +8,8 @@ import type {
 import { bucketHoop, shotSlot, type GamePlan } from "@/competition/game-plan";
 import { gamePhase } from "@/competition/timeline";
 import { clutchPlan, clutchSnapshot } from "./clutch";
+import { takesPlan, takesSnapshot } from "./takes";
+import { safeDisplayName } from "./moderation";
 import { database } from "./db";
 import { digest } from "./presenter";
 
@@ -21,6 +23,8 @@ export interface SessionRow {
   mode: Mode;
   starts_at: Date | null;
   finalized_at: Date | null;
+  takes_assigned: boolean;
+  creative_scored: boolean | null;
   cancelled_at: Date | null;
   server_now: Date;
   trivia_seconds: number;
@@ -61,12 +65,32 @@ export async function bucketSnapshot(
       (total, sequence) => total + sequence.length,
       0,
     ) ?? null;
+  const creative = takesPlan(plan, session.starts_at?.getTime() ?? 0);
+  const takes =
+    creative && phase.stage.startsWith("takes")
+      ? await takesSnapshot(
+          session.id,
+          creative,
+          phase.stage,
+          session.takes_assigned,
+          token,
+          operator,
+        )
+      : undefined;
+  let creativeScored = session.creative_scored;
   const finished = phase.stage === "results";
   if (finished && !session.finalized_at) {
     const [result] = await db.query<{ ok: boolean }>(
       "select rally.finalize_bucket($1) as ok",
       [session.id],
     );
+    if (creative && result.ok) {
+      const [scored] = await db.query<{ creative_scored: boolean }>(
+        "select creative_scored from rally.sessions where id = $1",
+        [session.id],
+      );
+      creativeScored = scored.creative_scored;
+    }
     if (!result.ok)
       throw new Error("Bucket Blitz finalization did not complete.");
   }
@@ -134,6 +158,8 @@ export async function bucketSnapshot(
         rank: number | null;
         performance: number | null;
         rewardReference: string | null;
+        distributedAt: Date | null;
+        creativePerformance: number | null;
       }>(
         `select p.display_name as "displayName", score.points as baskets,
        count(s.ordinal)::int as "completedAttempts", coalesce(sum(s.precision), 0)::int as "precisionTotal",
@@ -141,7 +167,9 @@ export async function bucketSnapshot(
        memory.correct as "correctPositions", memory.perfect as "perfectSequences",
        memory.attempted as "attemptedSequences",
        championship.rank, championship.numerator::float8 / championship.denominator as performance,
-       case when $4::boolean or p.identity_hash = $2 then championship.reward_reference end as "rewardReference"
+       case when $4::boolean or p.identity_hash = $2 then championship.reward_reference end as "rewardReference",
+       case when $4::boolean or p.identity_hash = $2 then championship.distributed_at end as "distributedAt",
+       championship.creative_performance::float8 as "creativePerformance"
        from rally.scores score
        join rally.session_participants p on p.id = score.participant_id
        left join rally.bucket_shots s on s.participant_id = p.id
@@ -163,8 +191,22 @@ export async function bucketSnapshot(
         ],
       )
     : null;
+  const winner = results?.find((row) => row.rank === 1);
+  const own = results?.find((row) => row.yours);
+  if (creativeScored && own && own.creativePerformance === null && token) {
+    const [personal] = await db.query<{ score: number }>(
+      `select coalesce((e.wins + 2)::float8 / (e.completed + 4), 0) as score
+       from rally.session_participants p left join rally.takes_exposures e
+       on e.session_id = p.session_id and e.participant_id = p.id
+       where p.session_id = $1 and p.identity_hash = $2`,
+      [session.id, digest(token)],
+    );
+    own.creativePerformance = personal?.score ?? 0;
+  }
   return {
     format: "arcade",
+    ...(creative ? { fullRally: true } : {}),
+    ...(takes ? { takes } : {}),
     ...(round.scoring === "championship" ? { championshipDemo: true } : {}),
     session: {
       id: session.id,
@@ -191,7 +233,7 @@ export async function bucketSnapshot(
     participant:
       player && token
         ? {
-            displayName: player.name,
+            displayName: safeDisplayName(player.name),
             completedAttempts: player.attempts,
             baskets: player.baskets,
             attempt: hoop
@@ -234,20 +276,24 @@ export async function bucketSnapshot(
                   1000 +
                 4000,
             ).toISOString(),
-            winner: results?.find((row) => row.rank === 1)?.displayName ?? null,
-            rewardReference:
-              results?.find((row) => row.rank === 1)?.rewardReference ?? null,
+            winner: winner ? safeDisplayName(winner.displayName) : null,
+            ...(creative ? { creativeScored: Boolean(creativeScored) } : {}),
+            distributedAt: winner?.distributedAt?.toISOString() ?? null,
+            rewardReference: winner?.rewardReference ?? null,
           },
         }
       : {}),
     clutchTotalPositions,
     results:
       results?.map((row) => ({
-        displayName: row.displayName,
+        displayName: safeDisplayName(row.displayName),
         baskets: row.baskets,
         completedAttempts: row.completedAttempts,
         precisionTotal: row.precisionTotal,
         yours: row.yours,
+        ...(row.creativePerformance !== null
+          ? { creativePerformance: row.creativePerformance }
+          : {}),
         ...(row.rank !== null && row.performance !== null
           ? { rank: row.rank, performance: row.performance }
           : {}),

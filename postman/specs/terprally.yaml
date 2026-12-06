@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: TerpRally Sessions API
-  version: 0.6.0
+  version: 0.7.0
 servers:
   - url: http://localhost:3000
 paths:
@@ -104,6 +104,7 @@ paths:
                 displayName: { type: string, minLength: 2, maxLength: 24 }
       responses:
         "200": { $ref: "#/components/responses/Snapshot" }
+        "422": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         default: { $ref: "#/components/responses/Error" }
   /api/sessions/{code}/start:
@@ -210,6 +211,82 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         default: { $ref: "#/components/responses/Error" }
+  /api/sessions/{code}/take:
+    parameters: [{ $ref: "#/components/parameters/Code" }]
+    post:
+      operationId: submitTerpTake
+      description: Saves one moderated response during the submission window. A rejected response leaves the opportunity open.
+      security: [{ participant: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        "200": { $ref: "#/components/responses/Accepted" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/sessions/{code}/vote:
+    parameters: [{ $ref: "#/components/parameters/Code" }]
+    post:
+      operationId: voteTerpTake
+      description: Accepts one vote for an assigned anonymous matchup during voting.
+      security: [{ participant: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, side]
+              properties:
+                id: { type: string, format: uuid }
+                side: { type: string, enum: [left, right] }
+      responses:
+        "200": { $ref: "#/components/responses/Accepted" }
+        "409": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/sessions/{code}/hide:
+    parameters: [{ $ref: "#/components/parameters/Code" }]
+    post:
+      operationId: hideTerpTake
+      description: Hides a response before voting closes and invalidates all comparisons that use it.
+      security:
+        - operatorToken: []
+        - operatorSession: []
+          operatorHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string, format: uuid }
+      responses:
+        "200": { $ref: "#/components/responses/Accepted" }
+        "409": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/sessions/{code}/distribute:
+    parameters: [{ $ref: "#/components/parameters/Code" }]
+    post:
+      operationId: markRewardDistributed
+      description: Records distribution of the persisted winner reward. Repeating the call preserves the original distribution timestamp.
+      security:
+        - operatorToken: []
+        - operatorSession: []
+          operatorHeader: []
+      responses:
+        "200": { $ref: "#/components/responses/Accepted" }
+        "409": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     operatorToken: { type: http, scheme: bearer }
@@ -238,6 +315,15 @@ components:
             required: [authorized]
             properties:
               authorized: { type: boolean, enum: [true] }
+    Accepted:
+      description: The operation succeeded.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [accepted]
+            properties:
+              accepted: { type: boolean, enum: [true] }
     Snapshot:
       description: Uncached authoritative snapshot. Public activity and the requesting player's current progress are available during play. Other individual results appear after the deadline.
       content:
@@ -345,7 +431,18 @@ components:
         stage:
           {
             type: string,
-            enum: [lobby, bucketBlitz, transition, clutchTime, results],
+            enum:
+              [
+                lobby,
+                bucketBlitz,
+                takesIntro,
+                takesSubmit,
+                takesVote,
+                takesOutro,
+                transition,
+                clutchTime,
+                results,
+              ],
           }
         stageEndsAt: { type: string, format: date-time, nullable: true }
         roundIndex: { type: integer, nullable: true }
@@ -382,6 +479,44 @@ components:
               type: array
               nullable: true
               items: { $ref: "#/components/schemas/CourtPosition" }
+        fullRally:
+          type: boolean
+          enum: [true]
+          description: Present when the frozen plan includes Terp Takes.
+        takes:
+          type: object
+          description: Available during Terp Takes. The board receives the prompt and aggregates without player text.
+          required: [prompt, responses, votes, assigned, submitted, matchup]
+          properties:
+            prompt: { type: string }
+            responses: { type: integer }
+            votes: { type: integer }
+            assigned: { type: integer }
+            submitted: { type: boolean }
+            matchup:
+              type: object
+              nullable: true
+              description: The requesting participant's first incomplete valid comparison. Contains no author identity.
+              required: [id, left, right]
+              properties:
+                id: { type: string, format: uuid }
+                left: { type: string }
+                right: { type: string }
+            moderation:
+              type: object
+              description: Present only on an authenticated operator read.
+              required: [rejected, entries]
+              properties:
+                rejected: { type: integer }
+                entries:
+                  type: array
+                  items:
+                    type: object
+                    required: [id, text, hidden]
+                    properties:
+                      id: { type: string, format: uuid }
+                      text: { type: string }
+                      hidden: { type: boolean }
         championshipDemo: { type: boolean, enum: [true] }
         championship:
           type: object
@@ -389,6 +524,8 @@ components:
           required: [winner, rewardReference, revealAt]
           properties:
             revealAt: { type: string, format: date-time }
+            distributedAt: { type: string, format: date-time, nullable: true }
+            creativeScored: { type: boolean }
             winner: { type: string, nullable: true }
             rewardReference: { type: string, format: uuid, nullable: true }
         bucket:
@@ -425,6 +562,7 @@ components:
                 clutch,
               ]
             properties:
+              creativePerformance: { type: number, minimum: 0, maximum: 1 }
               rank:
                 {
                   type: integer,

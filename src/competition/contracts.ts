@@ -145,6 +145,7 @@ export interface ClutchResult {
 export interface ArcadeResult extends BucketResult {
   clutch: ClutchResult | null;
   rank?: number;
+  creativePerformance?: number;
   performance?: number;
 }
 
@@ -154,7 +155,16 @@ export interface ArcadeSessionState {
   participantCount: number;
   participant: BucketPlayer | null;
   serverNow: string;
-  stage: "lobby" | "bucketBlitz" | "transition" | "clutchTime" | "results";
+  stage:
+    | "lobby"
+    | "bucketBlitz"
+    | "transition"
+    | "clutchTime"
+    | "results"
+    | "takesIntro"
+    | "takesSubmit"
+    | "takesVote"
+    | "takesOutro";
   stageEndsAt: string | null;
   roundIndex: number | null;
   bucket: {
@@ -168,10 +178,25 @@ export interface ArcadeSessionState {
   clutchTotalPositions: number | null;
   results: ArcadeResult[] | null;
   championshipDemo?: true;
+  fullRally?: true;
+  takes?: {
+    prompt: string;
+    responses: number;
+    votes: number;
+    assigned: number;
+    submitted: boolean;
+    matchup: { id: string; left: string; right: string } | null;
+    moderation?: {
+      rejected: number;
+      entries: { id: string; text: string; hidden: boolean }[];
+    };
+  };
   championship?: {
     winner: string | null;
     revealAt: string;
     rewardReference: string | null;
+    distributedAt?: string | null;
+    creativeScored?: boolean;
   };
 }
 

@@ -13,11 +13,11 @@ import { bucketSnapshot, saveBucketShot, type SessionRow } from "./bucket";
 import { isShotInput } from "@/competition/bucket-blitz";
 import { saveClutchPlay } from "./clutch";
 import { clutchRound, isReproduction } from "@/competition/clutch-time";
-import {
-  bucketRound,
-  demoBucketRound,
-  type GamePlan,
-} from "@/competition/game-plan";
+import { demoBucketRound, type GamePlan } from "@/competition/game-plan";
+
+import { prompts, takesRounds } from "@/competition/terp-takes";
+import { moderateText, safeDisplayName } from "./moderation";
+import { mutateTake } from "./takes";
 
 const cookieName = "terprally_player";
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -134,15 +134,20 @@ async function snapshot(
     ...phase,
     serverNow: session.server_now.toISOString(),
     participantCount: participants.length,
-    participants: participants.map(({ displayName }) => ({ displayName })),
+    participants: participants.map(({ displayName }) => ({
+      displayName: safeDisplayName(displayName),
+    })),
     participant: player
-      ? { displayName: player.displayName, choiceIndex: player.choiceIndex }
+      ? {
+          displayName: safeDisplayName(player.displayName),
+          choiceIndex: player.choiceIndex,
+        }
       : null,
     question: question ?? null,
     results: finished
       ? placements(
           participants.map(({ displayName, score, yours }) => ({
-            displayName,
+            displayName: safeDisplayName(displayName),
             score,
             yours,
           })),
@@ -196,7 +201,12 @@ export async function createSession(request: NextRequest) {
       return fail("Enter an event title with 2–80 visible characters.", 400);
 
     const plan: GamePlan = [
-      mode === "accelerated" ? demoBucketRound() : bucketRound(mode),
+      mode === "accelerated"
+        ? demoBucketRound()
+        : { ...demoBucketRound(), seconds: 60 },
+      ...(mode === "standard"
+        ? takesRounds(prompts[randomInt(prompts.length)])
+        : []),
       { game: "transition", seconds: mode === "accelerated" ? 6 : 5 },
       clutchRound(mode === "standard", randomInt, mode === "accelerated"),
     ];
@@ -250,6 +260,60 @@ export async function createSession(request: NextRequest) {
 type SessionAction =
   "read" | "join" | "answer" | "start" | "shot" | "play" | "cancel";
 
+export async function takesAction(
+  request: NextRequest,
+  rawCode: string,
+  action: "take" | "vote" | "hide" | "distribute",
+) {
+  const code = normalizeJoinCode(rawCode);
+  if (!isJoinCode(code)) return fail("Session not found.", 404);
+  try {
+    if ((action === "hide" || action === "distribute") && !authorized(request))
+      return fail("Operator authorization required.", 401);
+    if (action === "distribute") {
+      const db = await database();
+      const [result] = await db.query<{ ok: boolean }>(
+        "select rally.distribute_reward($1) as ok",
+        [code],
+      );
+      return result.ok
+        ? respond({ accepted: true })
+        : fail("No finalized reward exists.", 409);
+    }
+    const token = identity(request);
+    if (!token && action !== "hide")
+      return fail("Join the rally before playing.", 403);
+    const input = await json(request);
+    if (!input) return fail("Invalid request.", 400);
+    const outcome = await mutateTake(code, action, input, token);
+    switch (outcome) {
+      case "ok":
+        return respond({ accepted: true });
+      case "moderated":
+        return fail(
+          "Keep it game-day friendly! Please revise your response before submitting.",
+          422,
+        );
+      case "limited":
+        return fail("Take a few seconds before submitting again.", 429);
+      case "length":
+        return fail("Enter a response between 1 and 120 characters.", 400);
+      case "not_joined":
+        return fail("Join the rally before playing.", 403);
+      case "missing":
+        return fail("Terp Takes is unavailable.", 404);
+      case "closed":
+        return fail("This phase has ended.", 409);
+      case "duplicate":
+        return fail("Your submission was already saved.", 409);
+      default:
+        return fail("That option is no longer available.", 409);
+    }
+  } catch (error) {
+    return unavailable(error);
+  }
+}
+
 export async function handleSession(
   request: NextRequest,
   rawCode: string,
@@ -297,7 +361,14 @@ export async function handleSession(
       if (!token) return fail("Open the player lobby first.", 400);
       const input = await json(request);
       if (!input) return fail("Send a JSON request.", 400);
-      const name = visibleText(input.displayName, 2, 24);
+      const screened =
+        action === "join" ? moderateText(input.displayName, 2, 24) : null;
+      const name = screened?.text;
+      if (screened?.error === "moderation")
+        return fail(
+          "Keep it game-day friendly! Please choose another name.",
+          422,
+        );
       const choice = input.choiceIndex;
       if (action === "join" && !name)
         return fail("Enter 2–24 visible characters.", 400);

@@ -1,3 +1,4 @@
+import type { TakesRound } from "./terp-takes.ts";
 import type { ClutchRound } from "./clutch-time.ts";
 import type { Hoop } from "./bucket-blitz.ts";
 import type { Mode } from "./contracts.ts";
@@ -12,7 +13,10 @@ export interface BucketBlitzRound {
 
 // The ordered plan can carry other round types as those games are implemented.
 export type ArcadeRound =
-  BucketBlitzRound | ClutchRound | { game: "transition"; seconds: number };
+  | BucketBlitzRound
+  | ClutchRound
+  | TakesRound
+  | { game: "transition"; seconds: number };
 export type GamePlan = [BucketBlitzRound, ...ArcadeRound[]];
 
 const hoops: Hoop[] = [

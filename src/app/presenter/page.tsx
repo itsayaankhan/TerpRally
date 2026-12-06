@@ -199,8 +199,10 @@ export default function Presenter() {
             <label>
               Timing profile
               <select name="mode" defaultValue={demonstration.mode}>
-                <option value="accelerated">Accelerated · 1:05 play</option>
-                <option value="standard">Standard · 2:05 play</option>
+                <option value="accelerated">Quick Rally · two games</option>
+                <option value="standard">
+                  Full Halftime Rally · three games
+                </option>
               </select>
             </label>
             <div className="join-fields">
@@ -299,6 +301,38 @@ export default function Presenter() {
               </button>
             </div>
           )}
+          {active?.format === "arcade" && active.takes?.moderation && (
+            <details className="notice" open>
+              <summary>
+                Terp Takes moderation · {active.takes.moderation.rejected}{" "}
+                rejected
+              </summary>
+              <ul className="results takes-moderation">
+                {active.takes.moderation.entries.map((entry) => (
+                  <li key={entry.id}>
+                    <span>{entry.text}</span>
+                    <button
+                      type="button"
+                      className="takes-control"
+                      disabled={
+                        pending || entry.hidden || active.stage === "takesOutro"
+                      }
+                      onClick={() =>
+                        void operate(async () => {
+                          await requestData(
+                            `/api/sessions/${code}/hide`,
+                            operatorPost({ id: entry.id }),
+                          );
+                        })
+                      }
+                    >
+                      {entry.hidden ? "Hidden" : "Hide take"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {active?.stage === "transition" && (
             <p className="notice">Clutch Time starts next.</p>
           )}
@@ -318,13 +352,41 @@ export default function Presenter() {
               <strong>Winner · {active.championship.winner}</strong>
               <p>{active.session.event.reward}</p>
               <code>{active.championship.rewardReference}</code>
+              <div className="join-fields">
+                <button
+                  type="button"
+                  disabled={
+                    pending || Boolean(active.championship.distributedAt)
+                  }
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Mark this reward distributed after verifying the winning browser?",
+                      )
+                    ) {
+                      void operate(async () => {
+                        await requestData(
+                          `/api/sessions/${code}/distribute`,
+                          operatorPost({}),
+                        );
+                      });
+                    }
+                  }}
+                >
+                  {active.championship.distributedAt
+                    ? "Distributed"
+                    : "Mark distributed"}
+                </button>
+              </div>
             </section>
           )}
           {active?.format === "arcade" && active.results && (
             <div className="notice">
               <h3>
                 {active.clutchTotalPositions
-                  ? "Two-game results"
+                  ? active.fullRally
+                    ? "Three-game results"
+                    : "Two-game results"
                   : "Bucket Blitz results"}
               </h3>
               {active.results.length === 0 ? (
