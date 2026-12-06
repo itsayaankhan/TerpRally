@@ -472,7 +472,18 @@ try {
       await players[1](text("Your private reward reference")),
       false,
     );
-  await save(board, "championship");
+  const rewardPath = await until(first, link("Open reward screen"));
+  await first(`location.assign(${JSON.stringify(rewardPath)})`);
+  await until(first, text("championship score"));
+  await until(first, text("Private reward reference"));
+  if (count > 1) {
+    await players[1](`location.assign(${JSON.stringify(rewardPath)})`);
+    await until(players[1], text("This browser has no revealed reward"));
+  }
+  if (shots) {
+    await delay(850);
+    await save(board, "championship");
+  }
   assert.deepEqual(runtimeErrors, []);
   console.log(JSON.stringify({ count, durationMs: elapsed, passed: true }));
 } finally {

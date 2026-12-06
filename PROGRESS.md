@@ -1,5 +1,15 @@
 # TerpRally progress
 
+## Moving-hoop and three-game finale
+
+- In the original `8837H2` development session, the browser displayed Reconnect and the results GET returned HTTP 503. The log identified SQLSTATE `42703` for `championship.distributed_at`. The running embedded connection had schema migrations through 006 while hot-reloaded results code required 007. The frozen plan also identified this invitation as a two-game Quick Rally.
+- Development now checks migration filenames on the existing PGlite connection and shares an in-flight migration check. The regression test reproduces the missing-column query on 006 and upgrades the same connection while retaining the session, accepted shot, and private reward. The original invitation returned 404 after Next reloaded against the existing database, so its original results could not be rechecked. The database was not reset.
+- New Full Rallies run Bucket Blitz → Clutch Time → Terp Takes → championship. The four-second reveal interval withholds standings and reward ownership from both player and board snapshots. Earlier frozen sessions keep their original rules and order.
+- Bucket Blitz uses a smaller, horizontally moving rim with synchronized acceleration and server-verified collision at the descending crossing. Browser touch verification observed consecutive releases 104 ms apart with both basketballs in flight and both responses pending.
+- Clutch Time uses 5/7 passes in Quick and 5/7/9 passes in Full. Banked partial plays count only their correct prefix. Draft taps survive a same-tab refresh. A four-player rehearsal exposed missed early cues when Watch polling was late. The server now supplies only the current sequence during preparation and the browser starts rendering it on the scheduled cue timestamps.
+- The revised landing, lobby, presenter panel, anonymous comparison cards and private reward screen were exercised in Chromium. Browser verification restored and banked a one-pass draft after a real reload. A 375×460 viewport kept the focused Terp Takes prompt, timer and submit action in view. The Full browser runs maintained moderation retry, anonymous voting, objective fallback for small rooms and authenticated winner-only rewards.
+- Concurrent local production cohorts with 1, 2, 3, 10, 30, and 55 entrants completed with zero unexpected HTTP failures. The isolated final production tests with 30 and 55 entrants also completed. They accepted 720 and 1,320 shots respectively. A dedicated three-player run with zero accepted takes finalized using objective scoring. Reopening the load-test database after shutdown confirmed 2,609 persisted shots, nine finalized rewards and zero duplicate shot IDs or session rewards. See the system design for measurements.
+
 ## Continuous competition release
 
 - New Quick and Full Rallies use continuous Bucket Blitz with immediate replenishment, independent ball flight and request handling, and server-scored gestures. The database deduplicates a participant's shot ID, rejects altered retries, and accepts new shots only before the authoritative deadline. Frozen sessions retain their original rules.
