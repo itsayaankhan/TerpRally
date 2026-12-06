@@ -11,11 +11,11 @@ export interface BucketBlitzRound {
 export type GamePlan = [BucketBlitzRound];
 
 const hoops: Hoop[] = [
-  { x: 0.5, y: 0.35, radius: 0.095 },
-  { x: 0.37, y: 0.33, radius: 0.081 },
-  { x: 0.64, y: 0.31, radius: 0.076 },
-  { x: 0.3, y: 0.32, radius: 0.071 },
-  { x: 0.7, y: 0.28, radius: 0.066 },
+  { x: 0.5, y: 0.42, depth: 0.78, radius: 0.085 },
+  { x: 0.5, y: 0.35, depth: 0.94, radius: 0.073 },
+  { x: 0.61, y: 0.37, depth: 0.89, radius: 0.069 },
+  { x: 0.38, y: 0.35, depth: 0.95, radius: 0.065 },
+  { x: 0.64, y: 0.32, depth: 1.02, radius: 0.061 },
 ];
 
 export function gamePlan(mode: Mode): GamePlan {

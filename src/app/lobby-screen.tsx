@@ -5,6 +5,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import type { SessionState, ShotRequest } from "@/competition/contracts";
+import { ArcadeShell } from "./arcade-shell";
 import { BucketBoard, BucketCourt } from "./bucket-court";
 import { Brand } from "./brand";
 import { post, requestData } from "./session-client";
@@ -156,11 +157,40 @@ export default function LobbyScreen({
         updated.format === "arcade" &&
         updated.participant?.lastShot?.id === shot.attemptId
       ) {
-        return updated.participant.lastShot.made;
+        return updated.participant.lastShot;
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Try again.");
     }
+  }
+
+  if (arcade?.stage === "bucketBlitz" && arcade.bucket) {
+    return (
+      <ArcadeShell
+        title="Bucket Blitz"
+        seconds={seconds}
+        board={board}
+        players={arcade.participantCount}
+      >
+        {board ? (
+          <BucketBoard activity={arcade.bucket} />
+        ) : arcade.participant ? (
+          <BucketCourt
+            player={arcade.participant}
+            totalAttempts={arcade.bucket.totalAttempts}
+            expired={seconds === 0}
+            shoot={shoot}
+          />
+        ) : (
+          <p>Registration has closed.</p>
+        )}
+        {(error || connectionError) && (
+          <p className="arcade-error" role="status">
+            {error || connectionError}
+          </p>
+        )}
+      </ArcadeShell>
+    );
   }
 
   return (
@@ -283,20 +313,6 @@ export default function LobbyScreen({
               ))}
           </>
         )}
-        {arcade?.stage === "bucketBlitz" &&
-          arcade.bucket &&
-          (board ? (
-            <BucketBoard activity={arcade.bucket} />
-          ) : arcade.participant ? (
-            <BucketCourt
-              player={arcade.participant}
-              totalAttempts={arcade.bucket.totalAttempts}
-              expired={seconds === 0}
-              shoot={shoot}
-            />
-          ) : (
-            <p>Registration has closed.</p>
-          ))}
         {arcade?.stage === "results" && arcade.results && (
           <>
             <p className="rules">

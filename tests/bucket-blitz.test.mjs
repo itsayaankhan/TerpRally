@@ -10,7 +10,7 @@ import { gamePlan } from "../src/competition/game-plan.ts";
 import { gamePhase } from "../src/competition/timeline.ts";
 
 const [round] = gamePlan("accelerated");
-const hoop = round.attempts[0];
+const hoop = { x: 0.5, y: 0.35, radius: 0.095 };
 const straight = { directionX: 0, directionY: 1, power: 0.9 };
 
 test("the animated descending trajectory intersects the same hoop the server scores", () => {
@@ -83,4 +83,21 @@ test("timing profiles expose equal shared configurations and half-open deadlines
     new Date(35000).toISOString(),
   );
   assert.equal(gamePhase(5000, 35000, [round]).stage, "results");
+});
+
+test("new geometry distinguishes short, long, left and right misses", () => {
+  const rim = round.attempts[0];
+  const play = (x, y) => evaluateShot(gestureShot(x, y), rim);
+  assert.equal(play(0, 0.27).made, true);
+  assert.equal(play(0.04, 0.27).made, true);
+  for (const [x, y] of [
+    [0, 0.13],
+    [0, 0.45],
+    [-0.12, 0.27],
+    [0.12, 0.27],
+  ]) {
+    assert.equal(play(x, y).made, false);
+  }
+  assert.equal(play(0, 0.27).model, "court");
+  assert.deepEqual(play(0, 0.27), play(0, 0.27));
 });

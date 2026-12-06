@@ -121,7 +121,12 @@ test("three players share a Bucket Blitz round with authoritative immutable resu
   const firstId = createHash("sha256")
     .update(`bucket:${first.id}:${identities[0].split("=")[1]}:0`)
     .digest("hex");
-  const shoot = (attemptId, cookie, power = 0.9, target = path) =>
+  const shoot = (
+    attemptId,
+    cookie,
+    power = (0.78 - 0.05) / 1.375,
+    target = path,
+  ) =>
     request(target + "/shot", {
       method: "POST",
       body: {
@@ -178,7 +183,7 @@ test("three players share a Bucket Blitz round with authoritative immutable resu
           await shoot(
             state.participant.attempt.id,
             identities[index + 1],
-            index === 0 ? 0.25 : 0.9,
+            index === 0 ? 0.25 : (0.78 - 0.05) / 1.375,
           ),
         ),
       ),

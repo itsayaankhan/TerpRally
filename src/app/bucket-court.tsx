@@ -1,143 +1,286 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import {
-  ballAt,
   ballStart,
   evaluateShot,
   gestureShot,
+  projectCourt,
+  rimHeight,
+  shotPoint,
   type Hoop,
 } from "@/competition/bucket-blitz";
 import type {
   BucketPlayer,
   BucketSessionState,
+  BucketShot,
   ShotRequest,
 } from "@/competition/contracts";
 
-const width = 400;
-const height = 500;
+const W = 400;
+const H = 490;
+type Flight = ReturnType<typeof evaluateShot>;
+type ScreenPoint = ReturnType<typeof shotPoint>;
 type Point = typeof ballStart;
-type Trajectory = ReturnType<typeof evaluateShot>;
-const centerHoop: Hoop = { x: 0.5, y: 0.35, radius: 0.095 };
+const rest: ScreenPoint = { ...ballStart, scale: 1, groundY: 0.958 };
+const centerHoop: Hoop = { x: 0.5, y: 0.42, depth: 0.78, radius: 0.085 };
+
+function basketball() {
+  return (
+    <>
+      <circle
+        r="20"
+        fill="var(--ball-fill)"
+        stroke="#3d190c"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M-19 0h38 M0-19v38 M-15-12Q4 0-15 12 M15-12Q-4 0 15 12"
+        fill="none"
+        stroke="#492416"
+        strokeWidth="1.7"
+      />
+    </>
+  );
+}
 
 function Court({
   hoop,
   point,
+  turn = 0,
   preview,
   pulse = 0,
   ...pointer
 }: {
   hoop: Hoop;
-  point?: Point;
+  point?: ScreenPoint;
+  turn?: number;
   preview?: string;
   pulse?: number;
   onPointerDown?: (event: PointerEvent<SVGSVGElement>) => void;
   onPointerMove?: (event: PointerEvent<SVGSVGElement>) => void;
   onPointerUp?: (event: PointerEvent<SVGSVGElement>) => void;
-  onPointerCancel?: () => void;
-  onLostPointerCapture?: () => void;
+  onPointerCancel?: (event: PointerEvent<SVGSVGElement>) => void;
+  onLostPointerCapture?: (event: PointerEvent<SVGSVGElement>) => void;
 }) {
-  const x = hoop.x * width;
-  const y = hoop.y * height;
-  const radius = hoop.radius * width;
+  const id = useId();
+  const rim =
+    hoop.depth === undefined
+      ? hoop
+      : projectCourt(hoop.x, hoop.depth, rimHeight);
+  const x = rim.x * W;
+  const y = rim.y * H;
+  const r = hoop.radius * W;
+  const rimDepth =
+    hoop.depth === undefined
+      ? 7.5
+      : (projectCourt(hoop.x, hoop.depth - hoop.radius * 1.75, rimHeight).y -
+          rim.y) *
+        H;
+  const deep =
+    point &&
+    point.groundY <
+      (hoop.depth === undefined
+        ? 0.5
+        : projectCourt(hoop.x, hoop.depth, 0).groundY + 0.015);
+  const ball = point && (
+    <g
+      transform={`translate(${point.x * W} ${point.y * H}) scale(${point.scale}) rotate(${turn})`}
+      style={{ "--ball-fill": `url(#${id}-ball)` } as React.CSSProperties}
+    >
+      {basketball()}
+    </g>
+  );
   return (
     <svg
       className={pointer.onPointerDown ? "court court-interactive" : "court"}
-      viewBox={`0 0 ${width} ${height}`}
+      viewBox={`0 0 ${W} ${H}`}
       role="img"
       aria-label={
         pointer.onPointerDown
-          ? "Basketball court. Drag upward from the ball and release to shoot."
-          : "Basketball court and hoop"
+          ? "Basketball court. Swipe from the ball toward the rim."
+          : "Basketball arena"
       }
       {...pointer}
     >
       <defs>
-        <linearGradient id="court-floor" x2="0" y2="1">
-          <stop stopColor="#27151a" />
-          <stop offset="1" stopColor="#8e1837" />
+        <linearGradient id={`${id}-wood`} x2="0" y2="1">
+          <stop stopColor="#85623c" />
+          <stop offset="0.65" stopColor="#c39458" />
+          <stop offset="1" stopColor="#e1b77a" />
         </linearGradient>
-        <radialGradient id="ball-orange" cx="32%" cy="25%">
-          <stop stopColor="#ffc069" />
-          <stop offset="1" stopColor="#e46920" />
+        <linearGradient id={`${id}-glass`} x2="1" y2="1">
+          <stop stopColor="#cabca5" stopOpacity=".48" />
+          <stop offset=".55" stopColor="#23202b" stopOpacity=".94" />
+          <stop offset="1" stopColor="#53434a" />
+        </linearGradient>
+        <radialGradient id={`${id}-ball`} cx="28%" cy="22%" r="78%">
+          <stop stopColor="#ffd397" />
+          <stop offset=".53" stopColor="#f69042" />
+          <stop offset="1" stopColor="#9a3619" />
         </radialGradient>
+        <linearGradient id={`${id}-arena`} x2="0" y2="1">
+          <stop stopColor="#100c15" />
+          <stop offset="1" stopColor="#391421" />
+        </linearGradient>
+        <pattern
+          id={`${id}-seats`}
+          width="20"
+          height="12"
+          patternUnits="userSpaceOnUse"
+        >
+          <path
+            d="M1 8q4-7 9 0m2-4q2-4 6 0"
+            stroke="#ad827b"
+            strokeOpacity=".28"
+            fill="none"
+          />
+        </pattern>
+        <clipPath id={`${id}-floor`}>
+          <path d="M107 202h186L484 490H-84Z" />
+        </clipPath>
       </defs>
-      <rect width={width} height={height} fill="#171316" />
-      <path d="M0 86H400V500H0Z" fill="url(#court-floor)" />
-      <path
-        d="M18 480L87 100H313L382 480Z M117 100L86 325H314L283 100 M155 437H245"
-        stroke="#f3b57d"
-        strokeOpacity=".38"
-        strokeWidth="2"
-        fill="none"
-      />
-      <path
-        d="M86 325a114 69 0 0 0 228 0 M29 420a190 137 0 0 1 342 0"
-        stroke="#f3b57d"
-        strokeOpacity=".38"
-        strokeWidth="2"
-        fill="none"
-      />
-      <path
-        d={`M${x - radius - 12} ${y - 14}v-62h${2 * radius + 24}v62z`}
-        fill="#251d23"
-        stroke="#e5d2c2"
-        strokeWidth="3"
-      />
-      <rect
-        x={x - 18}
-        y={y - 47}
-        width="36"
-        height="28"
-        rx="1"
-        fill="none"
-        stroke="#e5d2c2"
-      />
-      <g key={pulse} className={pulse ? "hoop-pulse" : undefined}>
+      <rect width={W} height={H} fill={`url(#${id}-arena)`} />
+      <path d="M0 12h400M0 27h400" stroke="#25212b" strokeWidth="7" />
+      {[24, 56, 344, 376].map((lamp) => (
         <path
-          d={`M${x - radius} ${y}l${radius * 0.43} 39h${radius * 1.14}l${radius * 0.43} -39 M${x - radius * 0.65} ${y}l${radius * 0.48} 39 M${x + radius * 0.65} ${y}l${-radius * 0.48} 39 M${x - radius * 0.81} ${y + 19}h${radius * 1.62}`}
-          stroke="#f6ded1"
-          strokeWidth="2"
-          fill="none"
-          opacity=".74"
+          key={lamp}
+          d={`M${lamp - 8} 34h16`}
+          stroke="#ffe1a0"
+          strokeWidth="4"
+          strokeLinecap="round"
+          opacity=".9"
         />
-        <ellipse
-          cx={x}
-          cy={y}
-          rx={radius}
-          ry="7"
+      ))}
+      <path d="M0 87h400v134H0Z" fill={`url(#${id}-seats)`} />
+      <path
+        d="M0 119h400m-400 39h400m-400 32h400"
+        stroke="#0e0c13"
+        strokeWidth="5"
+        opacity=".9"
+      />
+      <path d="M0 196h400v54H0Z" fill="#5d1028" />
+      <path
+        d="M0 200h400"
+        stroke="#df8264"
+        strokeOpacity=".7"
+        strokeWidth="2"
+      />
+      <g clipPath={`url(#${id}-floor)`}>
+        <rect y="202" width={W} height="288" fill={`url(#${id}-wood)`} />
+        {Array.from({ length: 22 }, (_, i) => (
+          <path
+            key={i}
+            d={`M${164 + i * 3.2} 182L${-178 + i * 36} 490`}
+            stroke="#59391f"
+            strokeOpacity={i % 2 ? ".18" : ".34"}
+          />
+        ))}
+        <path
+          d="M0 225h400M0 256h400M0 293h400M0 337h400M0 389h400M0 451h400"
+          stroke="#fce2a0"
+          strokeOpacity=".18"
+        />
+        <path
+          d="M117 209h166l142 274H-25Z"
           fill="none"
-          stroke="#ffb139"
-          strokeWidth="5"
+          stroke="#fff0ce"
+          strokeWidth="2.5"
+        />
+        <path
+          d="M173 210h54l36 162H137Z"
+          fill="#8a1933"
+          fillOpacity=".83"
+          stroke="#fff0ce"
+          strokeWidth="2"
+        />
+        <path
+          d="M137 372a63 27 0 0 0 126 0m-123-2a60 26 0 0 1 120 0 M115 223C70 270 48 337 58 382c16 51 76 76 142 76s126-25 142-76c10-45-12-112-57-159"
+          fill="none"
+          stroke="#fff0ce"
+          strokeWidth="2.5"
+        />
+        <path
+          d="M100 255h200m-224 53h248m-250 96h252"
+          fill="none"
+          stroke="#f8da9a"
+          strokeOpacity=".24"
         />
       </g>
+      {point && (
+        <ellipse
+          cx={point.x * W}
+          cy={point.groundY * H}
+          rx={20 * point.scale}
+          ry={5 * point.scale}
+          fill="#463223"
+          opacity=".42"
+        />
+      )}
+      <path
+        d={`M${x + 5} ${y - 34}v-103l${(200 - x) * 0.25} -40`}
+        stroke="#2c252d"
+        strokeWidth="13"
+        fill="none"
+      />
+      <rect
+        x={x - r - 19}
+        y={y - 78}
+        width={2 * r + 38}
+        height="64"
+        rx="5"
+        fill={`url(#${id}-glass)`}
+        stroke="#efe4ce"
+        strokeWidth="3"
+      />
+      <path
+        d={`M${x - r - 13} ${y - 71}h${2 * r + 26} M${x - 18} ${y - 20}v-27h36v27Z`}
+        stroke="#fff2d9"
+        strokeWidth="2"
+        opacity=".77"
+        fill="none"
+      />
       {preview && (
         <path
           d={preview}
           fill="none"
-          stroke="#ffe48a"
+          stroke="#fff2ae"
           strokeWidth="3"
-          strokeDasharray="4 8"
+          strokeDasharray="2 8"
           strokeLinecap="round"
-          opacity=".85"
+          opacity=".95"
         />
       )}
-      {point && (
-        <g transform={`translate(${point.x * width} ${point.y * height})`}>
-          <circle
-            r="19"
-            fill="url(#ball-orange)"
-            stroke="#381408"
-            strokeWidth="2"
-          />
-          <path
-            d="M-18 0H18 M0-18V18 M-13-13Q2 0-13 13 M13-13Q-2 0 13 13"
-            stroke="#58260f"
-            strokeWidth="1.6"
-            fill="none"
-          />
-        </g>
-      )}
+      {deep && ball}
+      <g
+        key={pulse}
+        className={pulse ? "swish-rim" : undefined}
+        style={{ transformOrigin: `${x}px ${y}px` }}
+      >
+        <path
+          d={`M${x - r} ${y}l${r * 0.39} 39h${r * 1.22}l${r * 0.39} -39z M${x - r * 0.72} ${y + 9}l${r * 1.18} 28m${r * 0.27}-27l${-r * 1.16} 27 M${x - r * 0.8} ${y + 18}h${r * 1.6}m${-r * 1.46} 11h${r * 1.32}`}
+          fill="#f3ede922"
+          stroke="#fff7e6"
+          strokeOpacity=".88"
+          strokeWidth="1.6"
+        />
+        <ellipse
+          cx={x}
+          cy={y}
+          rx={r}
+          ry={rimDepth}
+          fill="#1b142555"
+          stroke="#ff9a38"
+          strokeWidth="5"
+        />
+        <path
+          d={`M${x - r} ${y}a${r} ${rimDepth} 0 0 0 ${2 * r} 0`}
+          stroke="#ffd279"
+          strokeWidth="2.4"
+          fill="none"
+        />
+      </g>
+      {!deep && ball}
     </svg>
   );
 }
@@ -159,92 +302,117 @@ export function BucketCourt({
   player: BucketPlayer;
   totalAttempts: number;
   expired: boolean;
-  shoot: (shot: ShotRequest) => Promise<boolean | undefined>;
+  shoot: (shot: ShotRequest) => Promise<BucketShot | undefined>;
 }) {
-  const [gesture, setGesture] = useState<{ from: Point; to: Point }>();
-  const [flight, setFlight] = useState<{
-    trajectory: Trajectory;
-    hoop: Hoop;
-  }>();
-  const [point, setPoint] = useState<Point>(ballStart);
+  const [preview, setPreview] = useState<string>();
+  const [flight, setFlight] = useState<{ trajectory: Flight; hoop: Hoop }>();
+  const [frame, setFrame] = useState(0);
   const [pending, setPending] = useState(false);
+  const [sent, setSent] = useState<ShotRequest>();
   const held = useRef<{ pointer: number; from: Point } | null>(null);
   const attempt = player.attempt;
-  const ready = !expired && !pending && !flight ? attempt : null;
+  const unresolved =
+    sent &&
+    player.lastShot?.id !== sent.attemptId &&
+    player.attempt?.id === sent.attemptId;
+  const ready = !expired && !pending && !flight && !unresolved ? attempt : null;
   const hoop = flight?.hoop ?? attempt?.hoop ?? centerHoop;
+  const last = player.lastShot;
+  const landing =
+    flight &&
+    flight.trajectory.hoopTime !== null &&
+    frame >= flight.trajectory.hoopTime;
+  const confirmed = sent && last?.id === sent.attemptId ? last : null;
 
   useEffect(() => {
     if (!flight) return;
-    let frame = 0;
-    const started = performance.now();
+    let animation = 0;
+    const start = performance.now();
+    const motion = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 350
+      : 710;
+    const trajectory = flight.trajectory;
     function animate(now: number) {
-      if (!flight) return;
-      const elapsed = (now - started) / 850;
-      if (elapsed >= flight.trajectory.duration) {
-        setPoint(ballStart);
+      const time = (now - start) / motion;
+      if (time >= trajectory.duration) {
         setFlight(undefined);
+        setFrame(0);
         return;
       }
-      setPoint(ballAt(flight.trajectory, elapsed));
-      frame = requestAnimationFrame(animate);
+      setFrame(time);
+      animation = requestAnimationFrame(animate);
     }
-    frame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frame);
+    animation = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(animation);
   }, [flight]);
 
-  function clearPointer() {
+  function clearPointer(event: PointerEvent<SVGSVGElement>) {
+    if (held.current?.pointer !== event.pointerId) return;
     held.current = null;
-    setGesture(undefined);
+    setPreview(undefined);
   }
 
-  async function release(event: PointerEvent<SVGSVGElement>) {
-    if (!held.current || held.current.pointer !== event.pointerId) return;
-    const { from } = held.current;
-    const to = normalized(event);
-    clearPointer();
-    const shot = gestureShot(to.x - from.x, from.y - to.y);
-    if (!shot || !ready) return;
+  async function save(shot: ShotRequest) {
     setPending(true);
-    const trajectory = evaluateShot(shot, ready.hoop);
     try {
-      const accepted = await shoot({ ...shot, attemptId: ready.id });
-      if (accepted !== undefined) setFlight({ trajectory, hoop: ready.hoop });
+      await shoot(shot);
     } finally {
       setPending(false);
     }
   }
 
-  let preview: string | undefined;
-  if (gesture && ready) {
+  function release(event: PointerEvent<SVGSVGElement>) {
+    if (held.current?.pointer !== event.pointerId) return;
+    const { from } = held.current;
+    const to = normalized(event);
+    clearPointer(event);
+    if (!ready) return;
     const shot = gestureShot(
-      gesture.to.x - gesture.from.x,
-      gesture.from.y - gesture.to.y,
+      to.x - from.x,
+      from.y - to.y,
+      ready.hoop.depth === undefined,
     );
-    if (shot) {
-      const trajectory = evaluateShot(shot, hoop);
-      preview = Array.from({ length: 25 }, (_, index) => {
-        const point = ballAt(trajectory, (index * trajectory.duration) / 24);
-        return `${index === 0 ? "M" : "L"}${point.x * width} ${point.y * height}`;
-      }).join(" ");
-    }
+    if (!shot) return;
+    const submission = { ...shot, attemptId: ready.id };
+    setSent(submission);
+    setFrame(0);
+    setFlight({ trajectory: evaluateShot(shot, ready.hoop), hoop: ready.hoop });
+    void save(submission);
   }
-  const last = player.lastShot;
+
   return (
     <div className="bucket-game">
-      <div className="bucket-hud">
+      <div className="arcade-hud">
         <span>
           <strong>{player.baskets}</strong>{" "}
           {player.baskets === 1 ? "basket" : "baskets"}
         </span>
-        <span>
-          <strong>{totalAttempts - player.completedAttempts}</strong> attempts
-          left
+        <span
+          className="attempt-marks"
+          aria-label={`${totalAttempts - player.completedAttempts} attempts left`}
+        >
+          {Array.from({ length: totalAttempts }, (_, index) => (
+            <i
+              key={index}
+              className={index < player.completedAttempts ? "used" : undefined}
+            />
+          ))}
         </span>
       </div>
       <Court
         hoop={hoop}
-        point={flight ? point : pending || attempt ? ballStart : undefined}
+        point={
+          flight
+            ? shotPoint(flight.trajectory, frame)
+            : attempt
+              ? rest
+              : undefined
+        }
         preview={preview}
+        turn={frame * 360}
+        pulse={
+          confirmed?.made && (!flight || landing) ? confirmed.ordinal + 1 : 0
+        }
         onPointerDown={(event) => {
           if (!ready || held.current || event.button !== 0) return;
           const from = normalized(event);
@@ -252,33 +420,53 @@ export function BucketCourt({
             return;
           held.current = { pointer: event.pointerId, from };
           event.currentTarget.setPointerCapture(event.pointerId);
-          setGesture({ from, to: from });
         }}
         onPointerMove={(event) => {
-          if (held.current?.pointer === event.pointerId) {
-            setGesture({ from: held.current.from, to: normalized(event) });
+          if (!ready || held.current?.pointer !== event.pointerId) return;
+          const from = held.current.from;
+          const to = normalized(event);
+          const shot = gestureShot(
+            to.x - from.x,
+            from.y - to.y,
+            ready.hoop.depth === undefined,
+          );
+          if (!shot) {
+            setPreview(undefined);
+            return;
           }
+          const trajectory = evaluateShot(shot, ready.hoop);
+          // Stop the guide before the rim. It shows direction without solving the shot.
+          setPreview(
+            Array.from({ length: 10 }, (_, index) => {
+              const location = shotPoint(trajectory, index * 0.055);
+              return `${index ? "L" : "M"}${location.x * W} ${location.y * H}`;
+            }).join(" "),
+          );
         }}
-        onPointerUp={(event) => void release(event)}
+        onPointerUp={release}
         onPointerCancel={clearPointer}
         onLostPointerCapture={clearPointer}
       />
-      <p className="bucket-feedback" role="status">
-        {pending
-          ? "Saving shot…"
-          : flight
-            ? "Shot in the air…"
-            : last
-              ? last.made
-                ? "Basket made!"
-                : "Shot missed"
-              : "Drag up from the ball and release. Drag farther for more power."}
-      </p>
-      {!attempt && !flight && (
-        <p className="rules">
-          All shots taken. Results appear when the round ends.
-        </p>
-      )}
+      <div className="shot-caption" aria-live="polite">
+        {flight && !landing ? (
+          <span>Shot in the air</span>
+        ) : pending ? (
+          <span>Confirming shot…</span>
+        ) : unresolved && !expired ? (
+          <button type="button" onClick={() => void save(sent)}>
+            Retry shot
+          </button>
+        ) : last ? (
+          <strong className={last.made ? "shot-made" : "shot-missed"}>
+            {last.made ? "SWISH!" : "Missed"}
+          </strong>
+        ) : (
+          <span>Swipe up from the ball toward the rim.</span>
+        )}
+        {!attempt && !flight && (
+          <span>Round complete. Waiting for the clock.</span>
+        )}
+      </div>
     </div>
   );
 }
@@ -290,7 +478,18 @@ export function BucketBoard({
 }) {
   return (
     <div className="bucket-board">
-      <Court hoop={centerHoop} pulse={activity.baskets} />
+      <div className="board-arena">
+        <Court hoop={centerHoop} pulse={activity.baskets} />
+        {activity.baskets > 0 && (
+          <div
+            key={activity.baskets}
+            className="arena-callout"
+            aria-hidden="true"
+          >
+            SWISH
+          </div>
+        )}
+      </div>
       <div className="bucket-board-stats">
         <span>
           <strong>{activity.baskets}</strong> baskets made

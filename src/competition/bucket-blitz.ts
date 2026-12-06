@@ -2,6 +2,8 @@ export interface Hoop {
   x: number;
   y: number;
   radius: number;
+  /** Omitted on preserved Stage 1 sessions. */
+  depth?: number;
 }
 
 export interface ShotInput {
@@ -32,17 +34,40 @@ export function isShotInput(
   );
 }
 
-export function gestureShot(dx: number, dy: number): ShotInput | null {
+export function gestureShot(
+  dx: number,
+  dy: number,
+  legacy = false,
+): ShotInput | null {
   const distance = Math.hypot(dx, dy);
   const candidate = {
     directionX: dx / distance,
     directionY: dy / distance,
-    power: Math.min(1, distance / 0.42),
+    power: Math.min(1, distance / (legacy ? 0.42 : 0.5)),
   };
   return isShotInput(candidate) ? candidate : null;
 }
 
 export function evaluateShot(shot: ShotInput, hoop: Hoop) {
+  if (hoop.depth !== undefined) {
+    // Horizontal drag aims across the court. Upward drag sets travel distance.
+    const targetX = ballStart.x + 0.8 * shot.power * shot.directionX;
+    const targetDepth = 0.05 + 1.375 * shot.power * shot.directionY;
+    const distance = Math.hypot(
+      (targetX - hoop.x) / hoop.radius,
+      (targetDepth - hoop.depth) / (hoop.radius * 1.75),
+    );
+    const made = distance <= 1 + Number.EPSILON;
+    return {
+      model: "court" as const,
+      targetX,
+      targetDepth,
+      made,
+      precision: made ? Math.round(1000 * Math.max(0, 1 - distance)) : 0,
+      hoopTime: 1,
+      duration: made ? 1.2 : 1.31,
+    };
+  }
   const vx = 0.68 * shot.power * shot.directionX;
   const vy = 2.05 * shot.power * shot.directionY;
   const crossing = vy * vy - 2 * gravity * (ballStart.y - hoop.y);
@@ -57,7 +82,15 @@ export function evaluateShot(shot: ShotInput, hoop: Hoop) {
     : 0;
   const duration =
     (vy + Math.sqrt(vy * vy + 2 * gravity * (floor - ballStart.y))) / gravity;
-  return { vx, vy, duration, hoopTime, made, precision };
+  return {
+    model: "legacy" as const,
+    vx,
+    vy,
+    duration,
+    hoopTime,
+    made,
+    precision,
+  };
 }
 
 export function ballAt(trajectory: { vx: number; vy: number }, time: number) {
@@ -65,4 +98,34 @@ export function ballAt(trajectory: { vx: number; vy: number }, time: number) {
     x: ballStart.x + trajectory.vx * time,
     y: ballStart.y - trajectory.vy * time + (gravity * time * time) / 2,
   };
+}
+
+export const rimHeight = 0.34;
+
+export function projectCourt(x: number, depth: number, height: number) {
+  const scale = 1 - 0.46 * Math.min(1.4, depth);
+  const groundY = 0.958 - 0.455 * depth;
+  return { x, y: groundY - height * scale * 0.72, groundY, scale };
+}
+
+export function shotPoint(
+  trajectory: ReturnType<typeof evaluateShot>,
+  time: number,
+) {
+  if (trajectory.model === "legacy") {
+    const point = ballAt(trajectory, time);
+    return { ...point, groundY: 0.945, scale: 1 - 0.36 * Math.min(1, time) };
+  }
+  const releaseHeight = (0.958 - ballStart.y) / 0.72;
+  // At t=1 the ball crosses rim height on the descending part of the arc.
+  const height =
+    releaseHeight +
+    (rimHeight - releaseHeight + 1.45) * time -
+    1.45 * time * time;
+  const travel = trajectory.made ? Math.min(time, 1) : time;
+  return projectCourt(
+    ballStart.x + (trajectory.targetX - ballStart.x) * travel,
+    trajectory.targetDepth * travel,
+    Math.max(0, height),
+  );
 }
