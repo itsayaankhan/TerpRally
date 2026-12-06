@@ -1,5 +1,9 @@
 # TerpRally progress
 
+## Development checkpoint
+
+Stage 1 is complete on `feat/phase-1-multiplayer`. The implementation baseline is commit `79eea3c`.
+
 ## Stage 1
 
 - Recovered the session migration and shared contracts on `feat/phase-1-multiplayer`.
@@ -19,4 +23,8 @@
 - Passed formatting, ESLint, Next.js route type generation and TypeScript, unit tests, and the production build.
 - Passed `npm run test:lobby` against the local production build with PGlite. It verifies three independent identities, presenter authorization, answer privacy, duplicate and late answer rejection, and fresh-session isolation.
 - Passed a Chrome smoke test with three isolated browser contexts, the presenter and board, code entry, QR rendering and barcode decoding, answer locking, refresh, and stable results.
-- Postman’s OpenAPI syntax check passed. Standalone PostgreSQL and hosted deployment remain unverified.
+- Postman’s OpenAPI syntax check passed.
+
+## Known gaps
+
+Standalone PostgreSQL and hosted deployment remain unverified.
