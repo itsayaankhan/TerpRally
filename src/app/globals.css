@@ -161,3 +161,62 @@ body {
   color: var(--muted);
   max-width: 55ch;
 }
+
+a:not(.brand) {
+  color: var(--gold);
+  text-decoration: underline;
+}
+
+.configuration,
+.choices,
+.results,
+.roster,
+.share {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.configuration label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.configuration input,
+.configuration select {
+  background: var(--background);
+  border: 1px solid #8d7a7f;
+  padding: 0.6rem;
+}
+
+.choices label,
+.choices li,
+.results li {
+  border: 1px solid var(--line);
+  padding: 0.65rem;
+}
+
+.results li {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.question {
+  font-size: clamp(1.25rem, 4vw, 2rem);
+  font-weight: 750;
+}
+
+.board {
+  width: min(100% - 2rem, 78rem);
+}
+
+.roster {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  overflow-wrap: anywhere;
+}
+
+.share {
+  overflow-wrap: anywhere;
+}

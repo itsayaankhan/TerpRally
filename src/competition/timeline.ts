@@ -1,34 +1,25 @@
-import type { Mode, Stage } from "./contracts.ts";
-
-const phases = [
-  ["trivia", 90, 25],
-  ["creativeSubmission", 60, 20],
-  ["creativeVoting", 90, 25],
-  ["player", 90, 24],
-  ["tiebreaker", 20, 10],
-] as const;
-
-export function getPhase(
-  halftimeAt: number | null,
+/** Phase 1 sessions run a shared countdown, one trivia question, then results. */
+export function getPhaseOne(
+  startsAt: number | null,
   now: number,
-  mode: Mode,
-): { stage: Stage; stageEndsAt: string | null } {
-  if (halftimeAt === null || now < halftimeAt) {
+  triviaSeconds: number,
+): { stage: "lobby" | "trivia" | "results"; stageEndsAt: string | null } {
+  if (!Number.isInteger(triviaSeconds) || triviaSeconds < 1) {
+    throw new Error("Trivia duration is invalid.");
+  }
+  if (startsAt === null || now < startsAt) {
     return {
       stage: "lobby",
-      stageEndsAt:
-        halftimeAt === null ? null : new Date(halftimeAt).toISOString(),
+      stageEndsAt: startsAt === null ? null : new Date(startsAt).toISOString(),
     };
   }
 
-  let deadline = halftimeAt;
-  for (const [stage, standardSeconds, acceleratedSeconds] of phases) {
-    deadline +=
-      (mode === "standard" ? standardSeconds : acceleratedSeconds) * 1000;
-    if (now < deadline) {
-      return { stage, stageEndsAt: new Date(deadline).toISOString() };
-    }
+  const triviaEndsAt = startsAt + triviaSeconds * 1000;
+  if (now < triviaEndsAt) {
+    return {
+      stage: "trivia",
+      stageEndsAt: new Date(triviaEndsAt).toISOString(),
+    };
   }
-
   return { stage: "results", stageEndsAt: null };
 }
