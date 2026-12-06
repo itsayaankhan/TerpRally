@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --background: #101010;
+  --surface: #1c1a1b;
+  --text: #fff7ec;
+  --muted: #c9bfc0;
+  --gold: #ffca45;
+  --red: #a8092f;
+  --line: #43383b;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+}
+
+.shell {
+  width: min(100% - 2rem, 62rem);
+  margin: auto;
+  padding-bottom: 3rem;
+}
+.brand {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 1.5rem 0;
+  font-weight: 900;
+  font-size: 1.2rem;
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  height: 2.4rem;
+  width: 2.4rem;
+  background: var(--red);
+  border-bottom: 3px solid var(--gold);
+  font-style: italic;
+}
+.gold {
+  color: var(--gold);
+}
+.matchup {
+  background: var(--red);
+  border-top: 4px solid var(--gold);
+  padding: clamp(1rem, 5vw, 3rem);
+  padding-bottom: 1rem;
+}
+.match-meta,
+.phase-strip,
+.lobby-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.eyebrow,
+.demo {
+  font-size: 0.75rem;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+}
+.demo {
+  background: #39030e;
+  padding: 0.35rem 0.6rem;
+}
+.matchup h1 {
+  margin: 1.5rem 0 0.65rem;
+  font-family: Impact, "Arial Narrow", sans-serif;
+  font-weight: 900;
+  font-size: clamp(2.35rem, 11vw, 7.6rem);
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+}
+.opponent {
+  display: block;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-size: 0.48em;
+  letter-spacing: 0.015em;
+  margin-top: 0.5rem;
+}
+.game-time {
+  margin-bottom: 1.5rem;
+  font-weight: 600;
+}
+.phase-strip {
+  border-top: 1px solid #ffffff55;
+  padding-top: 0.9rem;
+  font-weight: 850;
+}
+.dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--gold);
+}
+.clock {
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+.lobby {
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  margin-top: 1rem;
+}
+.lobby h2 {
+  font-size: clamp(1.35rem, 4vw, 2rem);
+  font-weight: 850;
+}
+.count,
+.reward {
+  color: var(--gold);
+  font-weight: 750;
+}
+.reward {
+  margin: 0.6rem 0 1rem;
+}
+.join-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.35rem;
+}
+.join-fields input {
+  flex: 1 1 13rem;
+  min-width: 0;
+  background: var(--background);
+  border: 1px solid #8d7a7f;
+  padding: 0.65rem 0.75rem;
+}
+.join-fields button {
+  flex: 0 1 auto;
+  background: var(--gold);
+  color: #1d1303;
+  font-weight: 850;
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  cursor: pointer;
+}
+.join-fields button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.rules,
+.notice {
+  margin-top: 0.85rem;
+}
+.rules {
+  color: var(--muted);
+  max-width: 55ch;
+}

@@ -1,0 +1,118 @@
+openapi: 3.0.3
+info:
+  title: TerpRally Lobby API
+  version: 0.1.0
+servers:
+  - url: http://localhost:3000
+paths:
+  /api/events/demo:
+    get:
+      operationId: getDemoLobby
+      responses:
+        "200":
+          description: Live, uncached lobby snapshot. Sets an HTTP-only session cookie when absent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lobby"
+        "503":
+          $ref: "#/components/responses/Error"
+  /api/events/demo/join:
+    post:
+      operationId: joinDemo
+      description: Registers the browser using the session cookie issued by GET. A repeat request with the same cookie preserves the existing entry and name.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName]
+              properties:
+                displayName:
+                  type: string
+                  minLength: 2
+                  maxLength: 24
+      responses:
+        "200":
+          description: The lobby after joining
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lobby"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /api/events/demo/start:
+    post:
+      operationId: startDemoHalftime
+      description: Starts the simulation five seconds after the first successful call. Retries preserve the original timestamp.
+      security:
+        - operatorToken: []
+      responses:
+        "200":
+          description: The lobby after halftime is scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lobby"
+        "401":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+components:
+  securitySchemes:
+    operatorToken:
+      type: http
+      scheme: bearer
+  responses:
+    Error:
+      description: Request rejected or the lobby is unavailable
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: string
+  schemas:
+    Lobby:
+      type: object
+      required:
+        [event, participantCount, participant, serverNow, stage, stageEndsAt]
+      properties:
+        event:
+          type: object
+          required: [opponent, tipoffAt, venue, reward, simulated, mode]
+          properties:
+            opponent: { type: string }
+            tipoffAt: { type: string, format: date-time }
+            venue: { type: string }
+            reward: { type: string }
+            simulated: { type: boolean }
+            mode: { type: string, enum: [accelerated, standard] }
+        participantCount: { type: integer, minimum: 0 }
+        participant:
+          type: object
+          nullable: true
+          required: [displayName]
+          properties:
+            displayName: { type: string }
+        serverNow: { type: string, format: date-time }
+        stage:
+          type: string
+          enum:
+            [
+              lobby,
+              trivia,
+              creativeSubmission,
+              creativeVoting,
+              player,
+              tiebreaker,
+              results,
+            ]
+        stageEndsAt: { type: string, format: date-time, nullable: true }

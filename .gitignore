@@ -1,0 +1,31 @@
+# Dependencies
+/node_modules/
+
+# Next.js, TypeScript, and test output
+/.next/
+/out/
+/build/
+/coverage/
+/playwright-report/
+/test-results/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment and credentials
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Local databases and hosting
+/.terprally-db/
+/supabase/.temp/
+/supabase/.branches/
+/.vercel/
+
+# Local editor files and logs
+.DS_Store
+/.idea/
+/.vscode/
+*.log
