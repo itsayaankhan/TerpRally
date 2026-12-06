@@ -166,7 +166,7 @@ test("moving rim collides at the descending crossing and clamps latency correcti
   const { rallyPlan } = await import("../src/competition/game-plan.ts");
   const rim = rallyPlan("accelerated", () => 0, "Prompt")[0].attempts[0];
   const duration = 25_000;
-  const release = 4_000;
+  const release = 14_000;
   const atRelease = movingHoopAt(rim, release, duration);
   const crossing = movingHoopAt(rim, release + rim.motion.flightMs, duration);
   const dx = (crossing.x - 0.5) / 0.8;
@@ -175,7 +175,7 @@ test("moving rim collides at the descending crossing and clamps latency correcti
   const shot = { directionX: dx / power, directionY: dy / power, power };
   assert.equal(evaluateShot(shot, crossing).made, true);
   assert.equal(evaluateShot(shot, crossing).precision, 1000);
-  assert.ok(evaluateShot(shot, atRelease).precision < 1000);
+  assert.equal(evaluateShot(shot, atRelease).made, false);
   assert.equal(resolveReleaseTime(1800, 2000, 1000), 1800);
   assert.equal(resolveReleaseTime(1000, 2000, 1000), 1800);
   assert.equal(resolveReleaseTime(2500, 2000, 1000), 2000);

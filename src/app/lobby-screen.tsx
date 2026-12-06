@@ -34,10 +34,12 @@ export default function LobbyScreen({
   const [latest, setLatest] = useState<{
     snapshot: SessionState;
     receivedAt: number;
+    clockOffset: number;
   }>();
   const state = latest?.snapshot;
   const [connectionError, setConnectionError] = useState("");
   const [missing, setMissing] = useState(false);
+  const [internalFailure, setInternalFailure] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [name, setName] = useState("");
@@ -68,11 +70,19 @@ export default function LobbyScreen({
                 !snapshot.clutch.locked))))
       )
         return current;
-      return { snapshot, receivedAt };
+      return {
+        snapshot,
+        receivedAt,
+        clockOffset: Math.max(
+          current?.clockOffset ?? -Infinity,
+          Date.parse(snapshot.serverNow) - receivedAt,
+        ),
+      };
     });
     setTick(receivedAt);
     setConnectionError("");
     setPollPaused(false);
+    setInternalFailure(false);
   }, []);
 
   useEffect(() => {
@@ -105,11 +115,14 @@ export default function LobbyScreen({
           failures += 1;
           if (
             !finished &&
-            (failures >= 3 ||
-              (cause instanceof RequestError && cause.status === 404))
+            cause instanceof RequestError &&
+            (cause.status === 404 || cause.status === 500)
           ) {
-            finished = cause instanceof RequestError && cause.status === 404;
-            if (finished) setMissing(true);
+            finished = true;
+            setMissing(cause.status === 404);
+            setInternalFailure(cause.status === 500);
+            setPollPaused(true);
+          } else if (!finished && failures >= 3) {
             setPollPaused(true);
           }
           setConnectionError(
@@ -225,7 +238,7 @@ export default function LobbyScreen({
     return {
       startsAt: Date.parse(latest.snapshot.stageStartsAt),
       endsAt: Date.parse(latest.snapshot.stageEndsAt),
-      serverAtReceipt: Date.parse(latest.snapshot.serverNow),
+      serverAtReceipt: latest.clockOffset + latest.receivedAt,
       receivedAt: latest.receivedAt,
     };
   }, [latest]);
@@ -357,7 +370,9 @@ export default function LobbyScreen({
       <ArcadeShell
         title={
           pollPaused
-            ? "Reconnect to TerpRally"
+            ? internalFailure
+              ? "Rally needs attention"
+              : "Reconnect to TerpRally"
             : championship
               ? "Final Whistle"
               : "Next Up"
@@ -380,11 +395,12 @@ export default function LobbyScreen({
               type="button"
               onClick={() => {
                 setPollPaused(false);
+                setInternalFailure(false);
                 setConnectionError("");
                 setRefreshKey((key) => key + 1);
               }}
             >
-              Reconnect
+              {internalFailure ? "Check again" : "Reconnect"}
             </button>
           )}
         </section>
@@ -602,7 +618,7 @@ export default function LobbyScreen({
               : `terprally.memory.${code}.${arcade.clutch.ordinal}`
           }
           play={arcade.clutch}
-          now={serverTime}
+          now={latest ? latest.clockOffset + tick : serverTime}
           board={board}
           submit={arcade.participant && !board ? submitPlay : undefined}
         />

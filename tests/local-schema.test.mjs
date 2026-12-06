@@ -24,10 +24,40 @@ test("a running embedded connection upgrades a schema-006 championship before th
       (join_code, opponent, tipoff_at, venue, mode, reward_title, reward_note, trivia_seconds)
       values ('ABDRLY','Away',now(),'Arena','accelerated','Example','Example',20) returning id`)
     ).rows[0];
+    const participant = (
+      await db.query(
+        "insert into rally.session_participants(session_id, identity_hash, display_name) values ($1,$2,'Rehearsal Player') returning id",
+        [session.id, "1".repeat(64)],
+      )
+    ).rows[0];
+    await db.query(
+      "insert into rally.bucket_shots(session_id,participant_id,ordinal,direction_x,direction_y,power,made,precision) values ($1,$2,0,0,1,0.6,true,620)",
+      [session.id, participant.id],
+    );
+    const earned = (
+      await db.query(
+        "insert into rally.championship_results(session_id,participant_id,rank,numerator,denominator,reward_reference) values ($1,$2,1,6,10,gen_random_uuid()) returning reward_reference",
+        [session.id, participant.id],
+      )
+    ).rows[0];
     for (const name of names.slice(6))
       await copyFile(new URL(name, root), join(directory, name));
     await Promise.all([refresh(), refresh(), refresh()]);
-    assert.deepEqual((await db.query(query)).rows, []);
+    assert.deepEqual((await db.query(query)).rows, [
+      { distributed_at: null, creative_performance: null },
+    ]);
+    assert.deepEqual(
+      (
+        await db.query(
+          "select reward_reference from rally.championship_results",
+        )
+      ).rows,
+      [earned],
+    );
+    assert.deepEqual(
+      (await db.query("select made, precision from rally.bucket_shots")).rows,
+      [{ made: true, precision: 620 }],
+    );
     assert.deepEqual(
       (await db.query("select id from rally.sessions where join_code='ABDRLY'"))
         .rows,

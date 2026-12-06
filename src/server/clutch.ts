@@ -58,7 +58,10 @@ export async function clutchSnapshot(
     ...(activity.submitted === null
       ? {}
       : { submittedCount: activity.submitted }),
-    shownSequence: phase.part === "watch" && activity.joined ? sequence : null,
+    shownSequence:
+      (phase.part === "prepare" || phase.part === "watch") && activity.joined
+        ? sequence
+        : null,
   };
 }
 

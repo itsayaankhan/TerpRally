@@ -9,6 +9,8 @@ const operator = process.env.DEMO_OPERATOR_TOKEN;
 assert.ok(operator, "Set DEMO_OPERATOR_TOKEN.");
 
 async function run(count) {
+  const skipTakes = process.env.TERPRALLY_NO_TAKES === "1";
+  const creativityAvailable = !skipTakes && count >= 3;
   const times = {
     requests: [],
     moderateAndSubmit: [],
@@ -150,25 +152,26 @@ async function run(count) {
   await act("take", players[0], { text: " " }, 400);
   await act("take", players[0], { text: "a".repeat(121) }, 400);
   await act("take", players[0], { text: "f.u.c.k" }, 422, "moderateAndSubmit");
-  const responses = players.map(
+  const responses = (skipTakes ? [] : players).map(
     (_, index) => `A turtle who has ${index + 1} tiny hats.`,
   );
   await Promise.all(
-    players.map((cookie, index) =>
-      act("take", cookie, { text: responses[index] }, 200, "moderateAndSubmit"),
+    responses.map((text, index) =>
+      act("take", players[index], { text }, 200, "moderateAndSubmit"),
     ),
   );
-  await act("take", players[0], { text: "Another take" }, 409);
-  assert.equal((await get()).takes.responses, count);
+  if (!skipTakes) await act("take", players[0], { text: "Another take" }, 409);
+  assert.equal((await get()).takes.responses, responses.length);
   const review = (await call(root + "?view=operator", { auth: true })).value
     .takes.moderation;
   assert.equal(review.rejected, 1);
-  assert.equal(review.entries.length, count);
+  assert.equal(review.entries.length, responses.length);
   assert.ok(!JSON.stringify(await get()).includes(responses[0]));
-  await call(root + "/hide", {
-    body: { id: review.entries[0].id },
-    status: 401,
-  });
+  if (review.entries.length)
+    await call(root + "/hide", {
+      body: { id: review.entries[0].id },
+      status: 401,
+    });
   await wait(Math.max(0, Date.parse(live.stageEndsAt) - Date.now() + 150));
   await act("take", players[0], { text: "Past the deadline" }, 409);
   const assigned = await Promise.all(
@@ -176,7 +179,13 @@ async function run(count) {
       query((state) => state.stage === "takesVote", cookie),
     ),
   );
-  const perVoter = count < 3 ? 0 : count === 3 ? 1 : count === 4 ? 3 : 5;
+  const perVoter = !creativityAvailable
+    ? 0
+    : count === 3
+      ? 1
+      : count === 4
+        ? 3
+        : 5;
   assert.equal(assigned[0].takes.assigned, count * perVoter);
   const exposures = Array(count).fill(0);
   await Promise.all(
@@ -244,7 +253,7 @@ async function run(count) {
     results.every(
       (result) =>
         result.championship.winner === "Player 1" &&
-        result.championship.creativeScored === count >= 3 &&
+        result.championship.creativeScored === creativityAvailable &&
         result.results[0].clutch.correctPositions === 21,
     ),
   );
@@ -254,7 +263,7 @@ async function run(count) {
       .slice(1)
       .every((result) => result.championship.rewardReference === null),
   );
-  if (count >= 3)
+  if (creativityAvailable)
     assert.ok(
       results[0].results.every(
         (row) =>

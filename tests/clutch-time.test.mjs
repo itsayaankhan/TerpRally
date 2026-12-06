@@ -7,6 +7,7 @@ import {
   correctPrefix,
   isReproduction,
   isClutchRound,
+  visibleClutchCue,
   positions,
 } from "../src/competition/clutch-time.ts";
 import { bucketRound } from "../src/competition/game-plan.ts";
@@ -109,4 +110,21 @@ test("the final cue can repeat a previous spot and still leaves a synchronized a
     clutchWindow({ ...round, sequences: [["unknown"]] }, 0, 0),
     null,
   );
+});
+
+test("a held preparation snapshot starts the current play on time and keeps repeat cues distinct", () => {
+  const sequence = ["left-wing", "free-throw", "left-wing"];
+  assert.equal(visibleClutchCue("prepare", sequence, -1, 650), null);
+  assert.deepEqual(visibleClutchCue("prepare", sequence, 0, 650), {
+    index: 0,
+    active: "left-wing",
+    prior: undefined,
+  });
+  assert.deepEqual(visibleClutchCue("prepare", sequence, 1300, 650), {
+    index: 2,
+    active: "left-wing",
+    prior: "free-throw",
+  });
+  assert.equal(visibleClutchCue("reproduce", sequence, 0, 650), null);
+  assert.equal(visibleClutchCue("watch", sequence, 1950, 650), null);
 });

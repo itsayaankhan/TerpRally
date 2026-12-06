@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import {
   positions,
   isMemoryInput,
+  visibleClutchCue,
   type PositionId,
 } from "@/competition/clutch-time";
 import type { ClutchState } from "@/competition/contracts";
@@ -47,15 +48,14 @@ export function ClutchCourt({
   const [saving, setSaving] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const inFlight = useRef(false);
-  const elapsed = now - Date.parse(play.cueAt);
-  const cueIndex = Math.floor(elapsed / play.cueMs);
-  const flashing = elapsed >= 0 && elapsed % play.cueMs < play.cueMs * 0.77;
-  const active =
-    play.part === "watch" && flashing
-      ? play.shownSequence?.[cueIndex]
-      : undefined;
-  const prior =
-    active && cueIndex > 0 ? play.shownSequence?.[cueIndex - 1] : undefined;
+  const cue = visibleClutchCue(
+    play.part,
+    play.shownSequence,
+    now - Date.parse(play.cueAt),
+    play.cueMs,
+  );
+  const active = cue?.active;
+  const prior = cue?.prior;
   const from = active
     ? prior
       ? byId.get(prior)
@@ -203,7 +203,7 @@ export function ClutchCourt({
             {from && to && (
               <circle
                 className="play-flight"
-                key={active ? cueIndex : chosen.length}
+                key={active ? cue?.index : chosen.length}
                 r="8"
                 fill="#ffc464"
                 stroke="#572634"
@@ -248,6 +248,7 @@ export function ClutchCourt({
                 type="button"
                 key={position.id}
                 aria-label={position.label}
+                data-cue-index={active === position.id ? cue?.index : undefined}
                 disabled={!canPlay || saving || chosen.length >= play.length}
                 className={`court-spot${active === position.id ? " lit" : ""}${selection >= 0 ? " selected" : ""}`}
                 style={{ left: `${position.x}%`, top: `${position.y}%` }}

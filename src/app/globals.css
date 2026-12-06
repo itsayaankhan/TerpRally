@@ -865,6 +865,11 @@ a:not(.brand) {
   font-size: clamp(1.2rem, 4vw, 2.2rem);
   color: #ffd280;
 }
+.takes-board-prompt {
+  color: var(--text);
+  font-size: clamp(1.15rem, 3vw, 2.1rem);
+  max-width: 34ch;
+}
 .takes-meter progress {
   width: min(100%, 40rem);
   accent-color: #ffd280;

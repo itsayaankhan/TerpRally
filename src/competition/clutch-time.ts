@@ -114,6 +114,24 @@ export function clutchPhase(round: ClutchRound, start: number, now: number) {
   return { ordinal, part, ...window } as const;
 }
 
+export function visibleClutchCue(
+  part: "prepare" | "watch" | "ready" | "reproduce",
+  sequence: readonly PositionId[] | null,
+  elapsed: number,
+  cueMs: number,
+) {
+  if (
+    !sequence ||
+    (part !== "prepare" && part !== "watch") ||
+    elapsed < 0 ||
+    elapsed % cueMs >= cueMs * 0.77
+  )
+    return null;
+  const index = Math.floor(elapsed / cueMs);
+  const active = sequence[index];
+  return active ? { index, active, prior: sequence[index - 1] } : null;
+}
+
 export function isReproduction(
   value: unknown,
   length?: number,

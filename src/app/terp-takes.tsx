@@ -53,6 +53,7 @@ export function TerpTakes({
           <h2>Which take wins?</h2>
           {board ? (
             <div className="takes-meter">
+              <p className="takes-board-prompt">{takes.prompt}</p>
               <strong>
                 {takes.votes} / {takes.assigned} votes
               </strong>

@@ -189,7 +189,27 @@ function unavailable(error: unknown, action: string, code?: string) {
           : undefined,
     }),
   );
-  const response = fail("The session is temporarily unavailable.", 503);
+  const codeValue =
+    cause && typeof cause === "object" && "code" in cause
+      ? cause.code
+      : undefined;
+  const state = sqlState(cause);
+  const temporary =
+    state?.startsWith("08") ||
+    ["57P01", "57P03", "40001", "40P01", "53300"].includes(state ?? "") ||
+    [
+      "ECONNREFUSED",
+      "ECONNRESET",
+      "ETIMEDOUT",
+      "EPIPE",
+      "CONNECT_TIMEOUT",
+    ].includes(String(codeValue ?? ""));
+  const response = fail(
+    temporary
+      ? "The session is temporarily unavailable."
+      : `The server could not read or update this rally. Share reference ${requestId} with the presenter.`,
+    temporary ? 503 : 500,
+  );
   response.headers.set("X-Request-ID", requestId);
   return response;
 }

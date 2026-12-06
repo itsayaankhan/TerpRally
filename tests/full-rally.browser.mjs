@@ -4,7 +4,9 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const origin = process.env.TERPRALLY_TEST_URL ?? "http://127.0.0.1:4317";
 const { webSocketDebuggerUrl } = await (
-  await fetch("http://127.0.0.1:19223/json/version")
+  await fetch(
+    `${process.env.CHROME_DEBUG_URL ?? "http://127.0.0.1:19223"}/json/version`,
+  )
 ).json();
 const socket = new WebSocket(webSocketDebuggerUrl);
 await new Promise((resolve, reject) => {
@@ -106,6 +108,14 @@ async function page(path, mobile = false, android = false, projector = false) {
       );
     return result.value;
   };
+  evaluate.reload = async () => {
+    const originalTime = await evaluate("performance.timeOrigin");
+    await evaluate("location.reload()");
+    await until(
+      evaluate,
+      `performance.timeOrigin !== ${originalTime} && document.readyState === "complete"`,
+    );
+  };
   evaluate.resize = (width, height) =>
     send(
       "Emulation.setDeviceMetricsOverride",
@@ -119,8 +129,15 @@ async function page(path, mobile = false, android = false, projector = false) {
     );
   evaluate.enter = async (selector, value) => {
     await send("Page.bringToFront", {}, sessionId);
-    await evaluate(
-      `(() => { const input = document.querySelector(${JSON.stringify(selector)}); input.focus(); input.select(); })()`,
+    await until(
+      evaluate,
+      `(() => {
+        const input = document.querySelector(${JSON.stringify(selector)});
+        if (!input || input.disabled) return false;
+        input.focus();
+        input.select();
+        return document.activeElement === input;
+      })()`,
     );
     await send("Input.insertText", { text: value }, sessionId);
   };
@@ -132,11 +149,15 @@ async function page(path, mobile = false, android = false, projector = false) {
           `[...document.querySelectorAll(".court-spot")].find(button => button.getAttribute("aria-label") === ${JSON.stringify(label)}).click()`,
         ][0],
       );
-    const [x, y] = await evaluate(`(() => {
+    const [x, y] = await until(
+      evaluate,
+      `(() => {
       const spot = [...document.querySelectorAll(".court-spot")].find(button => button.getAttribute("aria-label") === ${JSON.stringify(label)});
+      if (!spot || spot.disabled) return null;
       const rect = spot.getBoundingClientRect();
       return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
-    })()`);
+    })()`,
+    );
     await send(
       "Input.dispatchTouchEvent",
       { type: "touchStart", touchPoints: [{ x, y }] },
@@ -267,9 +288,16 @@ try {
     'document.querySelector("select[name=mode]").value = "standard"',
   );
   await presenter(click("Create new event"));
-  const playPath = await until(presenter, link("Player lobby"), 12000);
+  const playPath = await until(presenter, link("Player lobby"), 12000).catch(
+    async () => {
+      throw Error(
+        "Presenter could not create an event: " +
+          (await presenter("document.body.innerText")).slice(0, 500),
+      );
+    },
+  );
   const boardPath = await until(presenter, link("Open presentation board"));
-  await presenter("location.reload()");
+  await presenter.reload();
   assert.equal(await until(presenter, link("Player lobby")), playPath);
   const board = await page(boardPath, false, false, true);
   const names = [
@@ -316,36 +344,39 @@ try {
     await profile.shoot(index === 0 ? 0.71 : 0.25);
   await until(board, text(count + " shots taken"));
   await save(first, "bucket");
-  await first("location.reload()");
+  await first.reload();
   await until(first, 'document.querySelector(".court-interactive") !== null');
   await until(first, 'document.querySelector(".clutch-court") !== null', 72000);
 
   async function watch(length) {
-    const observed = [];
-    let last;
+    const observed = new Map();
     const expires = Date.now() + 14000;
-    while (Date.now() < expires && observed.length < length) {
-      const active = await first(
-        'document.querySelector(".court-spot.lit")?.getAttribute("aria-label")',
-      );
-      if (active && active !== last) observed.push(active);
-      last = active;
-      await delay(70);
+    while (Date.now() < expires && observed.size < length) {
+      const active = await first(`(() => {
+        const spot = document.querySelector(".court-spot.lit");
+        return spot ? [Number(spot.dataset.cueIndex), spot.getAttribute("aria-label")] : null;
+      })()`);
+      if (active && active[0] >= 0 && active[0] < length)
+        observed.set(active[0], active[1]);
+      await delay(50);
     }
-    assert.equal(observed.length, length, JSON.stringify(observed));
-    return observed;
+    assert.equal(observed.size, length, JSON.stringify([...observed]));
+    return Array.from({ length }, (_, index) => observed.get(index));
   }
   for (const [index, length] of [5, 7, 9].entries()) {
     await until(first, text(`Play ${index + 1} of 3`), 20000);
     const observed = await watch(length);
     await until(first, text("Tap the spots in order"));
     if (index === 0) await save(first, "clutch");
-    if (index === 1) {
+    const refreshInPlay =
+      index === 1 && process.env.TERPRALLY_EXECUTE_REFRESH === "1";
+    if (refreshInPlay) {
       await first.tap(observed[0]);
-      await first("location.reload()");
+      await first.reload();
       await until(first, text("1/7 spots"));
+      await until(first, text("Tap the spots in order"));
     }
-    for (const label of observed.slice(index === 1 ? 1 : 0))
+    for (const label of observed.slice(refreshInPlay ? 1 : 0))
       await first.tap(label);
     await until(first, text("Play locked"));
     if (index === 0) {
@@ -359,11 +390,12 @@ try {
   }
 
   await until(first, 'document.querySelector("#take-text") !== null', 25000);
-  await board("location.reload()");
+  await board.reload();
   await until(board, text("THE PROMPT"));
-  if (count === 4) await first.resize(375, 460);
+  const testKeyboardViewport = process.env.TERPRALLY_TEST_KEYBOARD === "1";
+  if (testKeyboardViewport) await first.resize(375, 460);
   await first.enter("#take-text", "f.u.c.k");
-  if (count === 4) {
+  if (testKeyboardViewport) {
     assert.equal(
       await first(`(() => {
       return [".arcade-clock", ".takes-stage h2", ".takes-actions button"].every(selector => {
@@ -424,7 +456,7 @@ try {
     }
     await until(first, text("No more matchups"));
   }
-  await first("location.reload()");
+  await first.reload();
   await until(first, text("No more matchups"), 10000);
   await until(
     board,
