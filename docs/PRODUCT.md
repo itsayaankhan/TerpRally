@@ -14,17 +14,17 @@ The hackathon demo uses actual players, gameplay, and results with a fictional e
 
 | Game         | Gameplay                                                                                                                                                                                  | Normalized weight |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Bucket Blitz | Swipe or drag and release to shoot. Every player receives the same ordered difficulty settings. Five attempts in 60 seconds standard, or three in 30 seconds accelerated.                 | 40%               |
+| Bucket Blitz | Swipe or drag and release to shoot. Make as many baskets as possible in 60 seconds standard or 30 seconds accelerated. Hoop settings cycle in the same order for each player.             | 40%               |
 | Terp Takes   | Submit a short answer to a Maryland-themed prompt and anonymously compare assigned pairs. Balance exposure, prevent self-votes and duplicate votes, and require adequate voting coverage. | 30%               |
 | Clutch Time  | Remember and reproduce increasingly difficult sequences of court positions. The server generates and validates sequences.                                                                 | 30%               |
 
-Bucket Blitz performance B equals made baskets divided by configured attempts. Misses and unused attempts contribute zero. Record integer precision for successful shots separately for future tiebreaking. One legitimate attempt counts toward participation even if it misses. Stage 2 displays separate development results for Bucket Blitz and Clutch Time without assigning a reward.
+Bucket Blitz results rank by successful shots accepted before the deadline. A valid shot can score even if its animation finishes after the buzzer. Misses contribute zero. Championship normalization for the timed basket count will be defined in Stage 3. Record integer precision for successful shots separately for future tiebreaking. One legitimate attempt counts toward participation even if it misses. Stage 2 displays separate development results for Bucket Blitz and Clutch Time without assigning a reward.
 
 ## Current session flow
 
 An operator starts once. The five-second opening countdown leads to Bucket Blitz, a five-second introduction, then Clutch Time and two-game results. Accelerated play lasts 69 seconds from the first round to results. Standard play lasts 125 seconds.
 
-Bucket Blitz maps swipe direction and distance into a shared deterministic court model. Each session freezes the ordered shots. Clutch Time uses plays of three and four spots in accelerated mode, and four, five, and six spots in standard mode. Memory performance M is total correct prefix positions divided by all configured positions. Unsubmitted plays contribute zero. Only joined players receive the active sequence during the watch window. Browser automation can still inspect or reproduce authorized input.
+Bucket Blitz maps swipe direction and distance into a shared deterministic court model. Each session freezes the ordered hoop settings. Clutch Time uses plays of three and four spots in accelerated mode, and four, five, and six spots in standard mode. Memory performance M is total correct prefix positions divided by all configured positions. Unsubmitted plays contribute zero. Only joined players receive the active sequence during the watch window. Browser automation can still inspect or reproduce authorized input.
 
 ## Championship and reward
 

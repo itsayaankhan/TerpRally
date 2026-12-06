@@ -33,6 +33,7 @@ export default function LobbyScreen({
   const [qr, setQr] = useState("");
   const [joinUrl, setJoinUrl] = useState("");
   const [tick, setTick] = useState(0);
+  const [bucketFlight, setBucketFlight] = useState(false);
   const accept = useCallback((snapshot: SessionState) => {
     const receivedAt = performance.now();
     setLatest((current) => {
@@ -183,6 +184,43 @@ export default function LobbyScreen({
     }
   }
 
+  if (arcade?.bucket && (arcade.stage === "bucketBlitz" || bucketFlight)) {
+    return (
+      <ArcadeShell
+        title="Bucket Blitz"
+        seconds={arcade.stage === "bucketBlitz" ? seconds : 0}
+        board={board}
+        players={arcade.participantCount}
+      >
+        {board ? (
+          <BucketBoard activity={arcade.bucket} />
+        ) : arcade.participant ? (
+          <BucketCourt
+            player={arcade.participant}
+            totalAttempts={arcade.bucket.totalAttempts}
+            deadline={
+              arcade.stage === "bucketBlitz" && arcade.stageEndsAt && latest
+                ? latest.receivedAt +
+                  Date.parse(arcade.stageEndsAt) -
+                  Date.parse(arcade.serverNow)
+                : 0
+            }
+            expired={arcade.stage !== "bucketBlitz" || seconds === 0}
+            onFlightChange={setBucketFlight}
+            shoot={shoot}
+          />
+        ) : (
+          <p>Registration has closed.</p>
+        )}
+        {(error || connectionError) && (
+          <p className="arcade-error" role="status">
+            {error || connectionError}
+          </p>
+        )}
+      </ArcadeShell>
+    );
+  }
+
   if (arcade?.stage === "transition") {
     return (
       <ArcadeShell
@@ -196,6 +234,12 @@ export default function LobbyScreen({
             ◆
           </span>
           <p>Bucket Blitz complete</p>
+          {arcade.participant && (
+            <p>
+              Final score · {arcade.participant.baskets}{" "}
+              {arcade.participant.baskets === 1 ? "basket" : "baskets"}
+            </p>
+          )}
           <h2>Clutch Time</h2>
           <p>Watch the play. Remember the passes. Recreate the sequence.</p>
         </section>
@@ -221,35 +265,6 @@ export default function LobbyScreen({
           board={board}
           submit={arcade.participant && !board ? submitPlay : undefined}
         />
-        {(error || connectionError) && (
-          <p className="arcade-error" role="status">
-            {error || connectionError}
-          </p>
-        )}
-      </ArcadeShell>
-    );
-  }
-
-  if (arcade?.stage === "bucketBlitz" && arcade.bucket) {
-    return (
-      <ArcadeShell
-        title="Bucket Blitz"
-        seconds={seconds}
-        board={board}
-        players={arcade.participantCount}
-      >
-        {board ? (
-          <BucketBoard activity={arcade.bucket} />
-        ) : arcade.participant ? (
-          <BucketCourt
-            player={arcade.participant}
-            totalAttempts={arcade.bucket.totalAttempts}
-            expired={seconds === 0}
-            shoot={shoot}
-          />
-        ) : (
-          <p>Registration has closed.</p>
-        )}
         {(error || connectionError) && (
           <p className="arcade-error" role="status">
             {error || connectionError}
@@ -360,7 +375,7 @@ export default function LobbyScreen({
                 >
                   <p className="rules">
                     {arcade?.clutchTotalPositions
-                      ? "Play Bucket Blitz and Clutch Time. Results appear after both games."
+                      ? "Make as many baskets as you can before time runs out, then play Clutch Time."
                       : "Each player gets the same shots. Made baskets determine the round result."}
                     {" This demo does not award a prize."}
                   </p>
@@ -394,7 +409,13 @@ export default function LobbyScreen({
                       {result.yours ? " (you)" : ""}
                     </strong>
                     <span>
-                      {result.baskets}/{arcade.bucket?.totalAttempts} baskets
+                      {result.baskets}
+                      {arcade.bucket?.totalAttempts != null &&
+                        `/${arcade.bucket.totalAttempts}`}{" "}
+                      {result.baskets === 1 &&
+                      arcade.bucket?.totalAttempts == null
+                        ? "basket"
+                        : "baskets"}
                       {result.clutch && (
                         <span className="result-clutch">
                           {result.clutch.correctPositions}/

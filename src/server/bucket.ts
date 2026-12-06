@@ -5,7 +5,7 @@ import type {
   Mode,
   ShotRequest,
 } from "@/competition/contracts";
-import type { GamePlan } from "@/competition/game-plan";
+import { bucketHoop, type GamePlan } from "@/competition/game-plan";
 import { gamePhase } from "@/competition/timeline";
 import { clutchPlan, clutchSnapshot } from "./clutch";
 import { database } from "./db";
@@ -103,10 +103,10 @@ export async function bucketSnapshot(
         [session.id, digest(token)],
       )
     : [];
-  const attempts = plan[0].attempts;
+  const round = plan[0];
   const hoop =
     phase.stage === "bucketBlitz" && player
-      ? attempts[player.attempts]
+      ? bucketHoop(round, player.attempts)
       : undefined;
   const results = finished
     ? await db.query<{
@@ -136,7 +136,11 @@ export async function bucketSnapshot(
        where score.session_id = $1
        group by p.id, score.points, memory.correct, memory.perfect, memory.attempted
        order by case when $3::boolean then 0 else score.points end desc, p.display_name, p.id`,
-        [session.id, token ? digest(token) : "", Boolean(memory)],
+        [
+          session.id,
+          token ? digest(token) : "",
+          Boolean(memory && round.scoring !== "timed"),
+        ],
       )
     : null;
   return {
@@ -193,7 +197,8 @@ export async function bucketSnapshot(
       phase.stage === "lobby"
         ? null
         : {
-            totalAttempts: attempts.length,
+            totalAttempts:
+              round.scoring === "timed" ? null : round.attempts.length,
             completedAttempts: activity.attempts,
             baskets: activity.baskets,
           },
@@ -234,13 +239,20 @@ export async function saveBucketShot(
   );
   if (!session?.game_plan) return "missing";
   if (!session.joined) return "not_joined";
-  const attempts = session.game_plan[0].attempts;
-  const ordinal = attempts.findIndex(
-    (_, index) => attemptId(session.id, token, index) === shot.attemptId,
-  );
-  if (ordinal < 0) return "invalid";
+  const round = session.game_plan[0];
+  const ordinal =
+    shot.ordinal ??
+    (round.scoring === "timed"
+      ? -1
+      : round.attempts.findIndex(
+          (_, index) => attemptId(session.id, token, index) === shot.attemptId,
+        ));
+  if (ordinal < 0 || attemptId(session.id, token, ordinal) !== shot.attemptId)
+    return "invalid";
+  const hoop = bucketHoop(round, ordinal);
+  if (!hoop) return "invalid";
 
-  const { made, precision } = evaluateShot(shot, attempts[ordinal]);
+  const { made, precision } = evaluateShot(shot, hoop);
   const [result] = await db.query<{ outcome: string }>(
     "select rally.save_bucket_shot($1, $2, $3, $4, $5, $6, $7, $8) as outcome",
     [

@@ -317,12 +317,18 @@ export async function handleSession(
         !input ||
         typeof input.attemptId !== "string" ||
         !/^[a-f0-9]{64}$/.test(input.attemptId) ||
+        (input.ordinal !== undefined &&
+          (typeof input.ordinal !== "number" ||
+            !Number.isInteger(input.ordinal) ||
+            input.ordinal < 0 ||
+            input.ordinal > 2147483647)) ||
         !isShotInput(input)
       ) {
         return fail("Send a valid shooting gesture and attempt ID.", 400);
       }
       const outcome = await saveBucketShot(code, token, {
         attemptId: input.attemptId,
+        ordinal: typeof input.ordinal === "number" ? input.ordinal : undefined,
         directionX: input.directionX,
         directionY: input.directionY,
         power: input.power,

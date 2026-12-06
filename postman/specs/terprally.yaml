@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: TerpRally Sessions API
-  version: 0.4.0
+  version: 0.5.0
 servers:
   - url: http://localhost:3000
 paths:
@@ -124,7 +124,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Code" }]
     post:
       operationId: shootBucketBlitz
-      description: The server scores the normalized upward shooting gesture. An unavailable attempt ID is rejected. Duplicate or out-of-window submissions return 409 without changing previously saved results.
+      description: The server scores each valid gesture received before the round deadline, including a shot still animating when time expires. Duplicate or out-of-window submissions return 409. Timed rounds require the ordinal alongside the attempt ID.
       security: [{ participant: [] }]
       requestBody:
         required: true
@@ -135,6 +135,13 @@ paths:
               required: [attemptId, directionX, directionY, power]
               properties:
                 attemptId: { type: string, pattern: "^[a-f0-9]{64}$" }
+                ordinal:
+                  {
+                    type: integer,
+                    minimum: 0,
+                    maximum: 2147483647,
+                    description: Zero-based shot number. Required for timed rounds.,
+                  }
                 directionX:
                   {
                     type: number,
@@ -361,7 +368,12 @@ components:
           nullable: true
           required: [totalAttempts, completedAttempts, baskets]
           properties:
-            totalAttempts: { type: integer, enum: [3, 5] }
+            totalAttempts:
+              {
+                type: integer,
+                nullable: true,
+                description: Null for timed rounds.,
+              }
             completedAttempts: { type: integer, minimum: 0 }
             baskets: { type: integer, minimum: 0 }
         results:

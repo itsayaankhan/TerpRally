@@ -137,11 +137,13 @@ test("three players complete two games with synchronized private play and immuta
     cookie,
     power = (0.78 - 0.05) / 1.375,
     target = path,
+    ordinal = 0,
   ) =>
     request(target + "/shot", {
       method: "POST",
       body: {
         attemptId,
+        ordinal,
         directionX: 0,
         directionY: 1,
         power,
@@ -203,7 +205,7 @@ test("three players complete two games with synchronized private play and immuta
   assert.equal(others[0].participant.lastShot.precision, 0);
   assert.equal(others[1].participant.lastShot.made, true);
   assert.deepEqual((await board()).bucket, {
-    totalAttempts: 3,
+    totalAttempts: null,
     completedAttempts: 3,
     baskets: 2,
   });
@@ -211,20 +213,32 @@ test("three players complete two games with synchronized private play and immuta
   let refreshed = await read(identities[0]);
   assert.equal(refreshed.participant.completedAttempts, 1);
   assert.equal(refreshed.participant.lastShot.id, firstId);
-  for (const ordinal of [1, 2]) {
+  for (const ordinal of [1, 2, 3, 4, 5, 6]) {
     const { attempt } = refreshed.participant;
     assert.equal(attempt.ordinal, ordinal);
     const expected = evaluateShot(
       { directionX: 0, directionY: 1, power: 0.9 },
       attempt.hoop,
     );
-    refreshed = await data(await shoot(attempt.id, identities[0]));
+    refreshed = await data(
+      await shoot(attempt.id, identities[0], 0.9, path, ordinal),
+    );
     assert.equal(refreshed.participant.lastShot.made, expected.made);
     assert.equal(refreshed.participant.lastShot.precision, expected.precision);
   }
-  assert.equal(refreshed.participant.attempt, null);
+  assert.equal(refreshed.participant.attempt.ordinal, 7);
+  assert.equal(refreshed.stageEndsAt, example.stageEndsAt);
+  assert.equal(refreshed.participant.baskets, 1);
   assert.equal(
-    (await shoot(refreshed.participant.lastShot.id, identities[0])).status,
+    (
+      await shoot(
+        refreshed.participant.lastShot.id,
+        identities[0],
+        0.9,
+        path,
+        6,
+      )
+    ).status,
     409,
   );
 
@@ -242,9 +256,36 @@ test("three players complete two games with synchronized private play and immuta
     ).participantCount,
     0,
   );
-  await waitPast(refreshed);
+  const beforeBuzzer = await read(identities[2]);
+  await setTimeout(
+    Date.parse(beforeBuzzer.stageEndsAt) -
+      Date.parse(beforeBuzzer.serverNow) -
+      500,
+  );
+  const buzzerAttempt = beforeBuzzer.participant.attempt;
+  const buzzer = await data(
+    await shoot(
+      buzzerAttempt.id,
+      identities[2],
+      (buzzerAttempt.hoop.depth - 0.05) / 1.375,
+      path,
+      buzzerAttempt.ordinal,
+    ),
+  );
+  assert.equal(buzzer.participant.lastShot.made, true);
+  assert.equal(buzzer.participant.baskets, 2);
+  assert.equal(buzzer.stageEndsAt, example.stageEndsAt);
+  await waitPast(buzzer);
   assert.equal(
-    (await shoot(others[0].participant.attempt.id, identities[1])).status,
+    (
+      await shoot(
+        buzzer.participant.attempt.id,
+        identities[2],
+        0.9,
+        path,
+        buzzer.participant.attempt.ordinal,
+      )
+    ).status,
     409,
   );
   const transition = await board();
@@ -331,6 +372,10 @@ test("three players complete two games with synchronized private play and immuta
   assert.equal(results.stage, "results");
   assert.equal(results.clutchTotalPositions, 7);
   assert.deepEqual(
+    results.results.map((row) => row.baskets),
+    [2, 1, 0],
+  );
+  assert.deepEqual(
     Object.fromEntries(
       results.results.map((row) => [
         row.displayName,
@@ -344,9 +389,9 @@ test("three players complete two games with synchronized private play and immuta
       ]),
     ),
     {
-      "Judge One": [1, 3, 7, 2, 2],
+      "Judge One": [1, 7, 7, 2, 2],
       "Judge Two": [0, 1, 1, 0, 1],
-      "Judge Three": [1, 1, 0, 0, 1],
+      "Judge Three": [2, 2, 0, 0, 1],
     },
   );
   for (const [index, player] of players.entries()) {
@@ -359,5 +404,27 @@ test("three players complete two games with synchronized private play and immuta
       results.results,
     );
   }
+  const secondPath = `${root}/${second.code}`;
+  await data(
+    await request(secondPath + "/join", {
+      method: "POST",
+      cookie: identities[0],
+      body: { displayName: names[0] },
+    }),
+  );
+  const restarted = await data(await operatorPost(secondPath + "/start"));
+  await waitPast(restarted);
+  const fresh = await data(
+    await request(secondPath, { cookie: identities[0] }),
+  );
+  assert.equal(fresh.stage, "bucketBlitz");
+  assert.equal(fresh.participant.baskets, 0);
+  assert.equal(fresh.participant.completedAttempts, 0);
+  assert.equal(fresh.participant.attempt.ordinal, 0);
+  assert.notEqual(fresh.participant.attempt.id, firstId);
+  assert.equal(
+    Date.parse(fresh.stageEndsAt) - Date.parse(fresh.stageStartsAt),
+    30000,
+  );
   assert.deepEqual((await board()).results, results.results);
 });

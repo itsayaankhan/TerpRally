@@ -97,6 +97,7 @@ export interface ApiError {
 
 export interface ShotRequest extends ShotInput {
   attemptId: string;
+  ordinal?: number;
 }
 
 export interface BucketShot {
@@ -155,7 +156,7 @@ export interface ArcadeSessionState {
   stageEndsAt: string | null;
   roundIndex: number | null;
   bucket: {
-    totalAttempts: number;
+    totalAttempts: number | null;
     completedAttempts: number;
     baskets: number;
   } | null;

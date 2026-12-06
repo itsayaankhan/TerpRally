@@ -22,7 +22,7 @@ Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, and
 
 1. Open [presenter controls](http://localhost:3000/presenter), unlock them with the operator token, select a timing profile, and create an event.
 2. Open the presentation board in its own tab. In three separate browser profiles or devices, open the player link or scan the QR, then join with distinct names. Confirm the board shows three joined.
-3. Select **Start halftime** once. Swipe upward from the ball toward the rim. A short, straight swipe works for the opening basket. Accelerated mode gives players three shots in 30 seconds.
+3. Select **Start halftime** once. Swipe upward from the ball toward the rim. A short, straight swipe works for the opening basket. Accelerated mode gives players 30 seconds to make as many baskets as they can.
 4. After the five-second transition, watch the highlighted spots. Tap them in order and select **Lock play**. Accelerated mode presents plays of three and four passes.
 5. Watch the board update as shots and plays are accepted. Refresh during a game or transition to confirm the current phase and accepted attempts are restored.
 6. Let both rounds finish and compare results. Create a new event and check that the previous board still shows its original results.

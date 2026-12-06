@@ -6,6 +6,8 @@ export interface BucketBlitzRound {
   game: "bucketBlitz";
   seconds: number;
   attempts: Hoop[];
+  /** Older frozen plans have a fixed attempt pool. */
+  scoring?: "timed";
 }
 
 // The ordered plan can carry other round types as those games are implemented.
@@ -25,6 +27,16 @@ export function bucketRound(mode: Mode): BucketBlitzRound {
   return {
     game: "bucketBlitz",
     seconds: mode === "standard" ? 60 : 30,
+    scoring: "timed",
     attempts: hoops.slice(0, mode === "standard" ? 5 : 3),
   };
+}
+
+export function bucketHoop(
+  round: BucketBlitzRound,
+  ordinal: number,
+): Hoop | undefined {
+  return round.attempts[
+    round.scoring === "timed" ? ordinal % round.attempts.length : ordinal
+  ];
 }

@@ -6,7 +6,7 @@ import {
   gestureShot,
   isShotInput,
 } from "../src/competition/bucket-blitz.ts";
-import { bucketRound } from "../src/competition/game-plan.ts";
+import { bucketHoop, bucketRound } from "../src/competition/game-plan.ts";
 import { gamePhase } from "../src/competition/timeline.ts";
 
 const round = bucketRound("accelerated");
@@ -73,6 +73,10 @@ test("timing profiles expose equal shared configurations and half-open deadlines
   const standard = bucketRound("standard");
   assert.deepEqual(bucketRound("accelerated"), bucketRound("accelerated"));
   assert.equal(round.attempts.length, 3);
+  assert.equal(round.scoring, "timed");
+  assert.deepEqual(bucketHoop(round, 300), round.attempts[0]);
+  assert.deepEqual(bucketHoop(round, 301), round.attempts[1]);
+  assert.equal(bucketHoop({ ...round, scoring: undefined }, 3), undefined);
   assert.equal(standard.attempts.length, 5);
   assert.equal(round.seconds, 30);
   assert.equal(standard.seconds, 60);

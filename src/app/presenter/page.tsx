@@ -306,7 +306,13 @@ export default function Presenter() {
                     <li key={index}>
                       <strong>{row.displayName}</strong>
                       <span>
-                        {row.baskets}/{active.bucket?.totalAttempts} baskets
+                        {row.baskets}
+                        {active.bucket?.totalAttempts != null &&
+                          `/${active.bucket.totalAttempts}`}{" "}
+                        {row.baskets === 1 &&
+                        active.bucket?.totalAttempts == null
+                          ? "basket"
+                          : "baskets"}
                         {row.clutch && (
                           <span className="result-clutch">
                             {row.clutch.correctPositions}/
