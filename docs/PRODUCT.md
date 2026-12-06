@@ -14,25 +14,25 @@ The hackathon demo uses actual players, gameplay, and results with a fictional e
 
 | Game         | Gameplay                                                                                                                                                                                  | Normalized weight |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Bucket Blitz | Swipe or drag and release to shoot. Make as many baskets as possible in 60 seconds standard or 30 seconds accelerated. Hoop settings cycle in the same order for each player.             | 40%               |
+| Bucket Blitz | Swipe or drag and release to shoot. Demo uses five shared five-second windows. Standard runs 60 seconds with cycling hoop settings.                                                       | 40%               |
 | Terp Takes   | Submit a short answer to a Maryland-themed prompt and anonymously compare assigned pairs. Balance exposure, prevent self-votes and duplicate votes, and require adequate voting coverage. | 30%               |
 | Clutch Time  | Remember and reproduce increasingly difficult sequences of court positions. The server generates and validates sequences.                                                                 | 30%               |
 
-Bucket Blitz results rank by successful shots accepted before the deadline. A valid shot can score even if its animation finishes after the buzzer. Misses contribute zero. Championship normalization for the timed basket count will be defined in Stage 3. Record integer precision for successful shots separately for future tiebreaking. One legitimate attempt counts toward participation even if it misses. Stage 2 displays separate development results for Bucket Blitz and Clutch Time without assigning a reward.
+The server stores made shots and integer precision from 0 to 1000. Precision only breaks ties among participants with the same basket count.
 
 ## Current session flow
 
-An operator starts once. The five-second opening countdown leads to Bucket Blitz, a five-second introduction, then Clutch Time and two-game results. Accelerated play lasts 69 seconds from the first round to results. Standard play lasts 125 seconds.
+The accelerated demo opens with a five-second countdown, followed by five five-second Bucket Blitz windows, a six-second transition, and two 17-second Clutch Time plays. The server finalizes at about 70 seconds after Start, then players and the stadium see a four-second reveal. Registration and the winner handoff take place outside this engine clock. Standard sessions use the existing practice-style development results.
 
-Bucket Blitz maps swipe direction and distance into a shared deterministic court model. Each session freezes the ordered hoop settings. Clutch Time uses plays of three and four spots in accelerated mode, and four, five, and six spots in standard mode. Memory performance M is total correct prefix positions divided by all configured positions. Unsubmitted plays contribute zero. Only joined players receive the active sequence during the watch window. Browser automation can still inspect or reproduce authorized input.
+Bucket Blitz maps swipe direction and distance into one deterministic court model. A demo player can take one shot in each shared window and can skip windows. Each session freezes its goals and sequences. The opening memory play uses four spots. The second uses six. Only joined players receive the active sequence during its watch window.
 
 ## Championship and reward
 
-With normalized creative performance C and memory performance M, overall performance is `P = 0.40B + 0.30C + 0.30M`. If creative voting is globally unavailable or completed coverage is insufficient, use `P = (0.40B + 0.30M) / 0.70`.
+For the demo, B is baskets divided by five and M is correct prefix positions divided by ten. Overall performance is `P = (0.40B + 0.30M) / 0.70`. Misses and skipped opportunities score zero. Eligibility requires one accepted attempt in each game.
 
-Eligibility requires a legitimate shot, an eligible creative response and at least one assigned vote when voting is available, and a submitted memory sequence. Waive requirements for globally unavailable games. Incorrect or unsuccessful attempts qualify as participation. Everyone can finish.
+Rank eligible participants by exact normalized performance, basket count, completely correct memory sequences, and made-shot precision. A secure draw orders exact remaining ties. The database persists the result and one example reward reference atomically. Only the winning browser and authorized operator can read the reference. No reward is assigned without an eligible participant.
 
-Rank by normalized overall performance, combined weighted objective performance, basketball success rate, completely correct memory sequences, and valid basketball precision. Use consistent fixed-precision comparisons, then a secure random ordering only within exact ties. Publish the rules and persist ranking and reward assignment transactionally. The default awards one material prize. Additional podium places recognize performance. Use approved eligibility and contest terms before offering real sponsored rewards.
+A future competition with Terp Takes uses `P = 0.40B + 0.30C + 0.30M` and adds its published participation requirements. Use approved contest terms and stronger account verification before assigning real prizes.
 
 ## Roadmap
 
