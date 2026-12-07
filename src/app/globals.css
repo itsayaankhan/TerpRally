@@ -2,20 +2,38 @@
 
 :root {
   color-scheme: dark;
-  --background: #101010;
-  --surface: #1c1a1b;
-  --text: #fff7ec;
-  --muted: #c9bfc0;
-  --gold: #ffca45;
-  --red: #a8092f;
-  --line: #43383b;
+  --background: #09090b;
+  --surface: #141418;
+  --surface-elevated: #1c1c22;
+  --text: #ffffff;
+  --muted: #b8b8c2;
+  --gold: #ffd520;
+  --gold-bright: #ffe35c;
+  --red: #ce1126;
+  --red-bright: #e21833;
+  --line: #2a2a33;
+  --line-strong: #3d3d4a;
+  --display-font:
+    "DIN Condensed", "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
 }
 
 body {
   margin: 0;
-  background: var(--background);
+  background:
+    radial-gradient(
+      ellipse 80% 40% at 50% -10%,
+      rgba(206, 17, 38, 0.22),
+      transparent 70%
+    ),
+    var(--background);
   color: var(--text);
-  font-family: system-ui, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  min-height: 100svh;
 }
 
 .shell {
@@ -1128,4 +1146,498 @@ a:not(.brand) {
     min-height: 4rem;
     padding: 0.5rem;
   }
+}
+
+/* ============================================================
+   UMD Maryland Athletics (umterps.com) Theme & Game UI Polish
+   ============================================================ */
+
+.md-flag-bar {
+  height: 6px;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    #000000 0% 10%,
+    #ffd520 10% 20%,
+    #000000 20% 28%,
+    #ffd520 28% 36%,
+    #ce1126 36% 48%,
+    #ffffff 48% 58%,
+    #ce1126 58% 68%,
+    #000000 68% 76%,
+    #ffd520 76% 84%,
+    #ce1126 84% 93%,
+    #ffffff 93% 100%
+  );
+  border-radius: 2px;
+}
+
+.site-header {
+  display: grid;
+  gap: 0.7rem;
+  padding-top: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
+.brand-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.brand {
+  padding: 0.25rem 0;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.brand-mark {
+  height: 2.6rem;
+  width: 2.6rem;
+  background: #000000;
+  border: 1px solid var(--line-strong);
+  border-bottom: 3px solid var(--gold);
+  border-radius: 0.45rem;
+  font-style: normal;
+}
+
+.brand-wordmark {
+  display: grid;
+  line-height: 1.04;
+}
+
+.brand-title {
+  font-family: var(--display-font);
+  font-size: 1.6rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.brand-sub {
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.terps-tag {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  padding: 0.32rem 0.68rem;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--red-bright);
+  background: var(--surface);
+  color: var(--gold);
+  border-radius: 0.25rem;
+}
+
+.matchup,
+.entry-hero {
+  background: linear-gradient(
+    135deg,
+    var(--red-bright) 0%,
+    var(--red) 55%,
+    #7a0917 100%
+  );
+  border-top: 4px solid var(--gold);
+  border-radius: 0.65rem;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+}
+
+.demo {
+  background: #000000;
+  color: var(--gold);
+  border: 1px solid rgba(255, 213, 32, 0.35);
+  border-radius: 0.25rem;
+}
+
+.lobby {
+  border-top: 3px solid var(--red);
+  border-radius: 0.65rem;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.join-fields input,
+.configuration input,
+.configuration select {
+  background: #09090b;
+  color: var(--text);
+  border-color: var(--line-strong);
+  border-radius: 0.4rem;
+}
+
+.join-fields button {
+  background: var(--gold);
+  color: #000000;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 0;
+  border-radius: 0.4rem;
+}
+
+.join-fields button:hover:not(:disabled) {
+  background: var(--gold-bright);
+}
+
+.arcade-header {
+  background: linear-gradient(110deg, #2b060c, #0f0f13 70%);
+  border-bottom: 2px solid var(--red);
+  border-inline-start: 4px solid var(--red-bright);
+  border-radius: 0 0 0.45rem 0.45rem;
+  padding: 0.5rem 0.7rem 0.6rem;
+}
+
+.arcade-header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--red-bright);
+  box-shadow: 0 0 8px var(--red-bright);
+  vertical-align: middle;
+}
+
+.sound-toggle {
+  background: #000000;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+  border-radius: 0.35rem;
+  padding: 0.32rem 0.55rem;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.sound-toggle[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: rgba(255, 213, 32, 0.45);
+}
+
+.arcade-clock {
+  background: #000000;
+  border: 2px solid var(--gold);
+  color: var(--gold);
+}
+
+.arcade-clock[data-buzzer="near"] {
+  background: var(--red-bright);
+  border-color: var(--gold);
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(226, 24, 51, 0.65);
+}
+
+.audience-pill {
+  display: inline-block;
+  background: #000000;
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  padding: 0.22rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.streak-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: var(--red-bright);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  border: 1px solid var(--gold);
+}
+
+/* Clutch Time Progress Dots & Spot Styling */
+.clutch-progress {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-bottom: 0.15rem;
+}
+
+.clutch-progress i {
+  display: block;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: #23232c;
+  border: 1px solid var(--line-strong);
+  transition:
+    background 140ms ease,
+    transform 140ms ease;
+}
+
+.clutch-progress i.filled {
+  background: var(--gold);
+  border-color: #ffffff;
+  transform: scale(1.12);
+}
+
+.court-spot {
+  border-color: rgba(255, 255, 255, 0.82);
+  background: #0d0d11;
+  color: #ffffff;
+}
+
+.court-spot.selected {
+  background: var(--red-bright);
+  border-color: var(--gold);
+}
+
+.court-spot.lit,
+.pass-ball {
+  background: var(--gold);
+  border-color: #ffffff;
+}
+
+.court-spot.lit {
+  box-shadow: 0 0 0 0.4rem rgba(255, 213, 32, 0.45);
+}
+
+.clutch-controls button {
+  background: var(--surface-elevated);
+  border-color: var(--line-strong);
+  color: #ffffff;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.clutch-controls button:last-child {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #000000;
+}
+
+/* Terp Takes (Jackbox Round) UMD Polish */
+.takes-stage {
+  border: 1px solid var(--line-strong);
+  border-top: 4px solid var(--gold);
+  background: linear-gradient(
+    160deg,
+    rgba(206, 17, 38, 0.28) 0%,
+    #121216 52%,
+    #09090b 100%
+  );
+  border-radius: 0.65rem;
+  margin-top: 0.65rem;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+.show-stripe {
+  background: linear-gradient(
+    90deg,
+    #000000 0% 18%,
+    #ffd520 18% 36%,
+    #ce1126 36% 68%,
+    #ffffff 68% 84%,
+    #ffd520 84% 100%
+  );
+}
+
+.takes-stage textarea {
+  background: #09090b;
+  border: 1px solid var(--line-strong);
+  color: #ffffff;
+  font-size: 1.02rem;
+}
+
+.takes-stage textarea:focus {
+  border-color: var(--gold);
+}
+
+.field-label {
+  font-size: 0.78rem;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.takes-char-bar {
+  height: 4px;
+  width: 100%;
+  background: #23232c;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.takes-char-bar i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transition: width 120ms ease;
+}
+
+.takes-char-bar i[data-near="true"] {
+  background: var(--red-bright);
+}
+
+.takes-counter {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.takes-actions button,
+.takes-control {
+  background: var(--gold);
+  color: #000000;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 0;
+  cursor: pointer;
+}
+
+.takes-receipt {
+  padding: 1rem 1.15rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--gold);
+  border-left: 5px solid var(--red-bright);
+  background: rgba(0, 0, 0, 0.55);
+  display: grid;
+  gap: 0.4rem;
+}
+
+.takes-receipt-kicker {
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+}
+
+.takes-receipt-quote {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.takes-match button {
+  border: 2px solid var(--line-strong);
+  background: linear-gradient(145deg, #1f1216, #111116);
+  color: #ffffff;
+  transition:
+    transform 120ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+  cursor: pointer;
+}
+
+.takes-match button:hover:not(:disabled) {
+  border-color: var(--gold);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.takes-match button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: linear-gradient(
+    145deg,
+    rgba(206, 17, 38, 0.55),
+    rgba(255, 213, 32, 0.16)
+  );
+  box-shadow: 0 0 18px rgba(255, 213, 32, 0.28);
+}
+
+.takes-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.takes-picked-tag {
+  background: var(--gold);
+  color: #000000 !important;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem !important;
+  font-weight: 900;
+  margin-bottom: 0 !important;
+}
+
+.takes-card-body {
+  display: block;
+  color: #ffffff !important;
+  font-size: 1.15rem !important;
+  letter-spacing: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.takes-versus {
+  background: var(--gold);
+  color: #000000;
+  border: 2px solid #000000;
+  border-radius: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  z-index: 1;
+}
+
+.takes-meter-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  max-width: 40rem;
+}
+
+.takes-meter-pct {
+  font-size: 0.7em;
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.takes-board-count {
+  margin: 0;
+  font-size: clamp(1.5rem, 5vw, 3rem);
+  color: #ffffff;
+}
+
+.takes-board-count strong {
+  color: var(--gold);
+}
+
+.takes-waiting {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* Champion Reveal & Podium Maryland Styling */
+.champion-reveal {
+  border-block: 3px solid var(--gold);
+  background: radial-gradient(
+    ellipse at 50% 85%,
+    rgba(206, 17, 38, 0.58),
+    #111116 74%
+  );
+  border-radius: 0.65rem;
+}
+
+.podium-results li:first-child {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 213, 32, 0.16),
+    rgba(206, 17, 38, 0.14)
+  );
+  border-color: var(--gold);
 }
