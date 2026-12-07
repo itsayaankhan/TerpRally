@@ -23,6 +23,11 @@ export function ArcadeShell({
     setMuted(next);
     setMutedState(next);
   };
+  const calmPhase =
+    title === "Up next" ||
+    title === "Halftime show" ||
+    title === "Final whistle";
+  const playerLabel = players === 1 ? "TERP" : "TERPS";
   return (
     <main className={board ? "arcade arcade-board" : "arcade"}>
       <FlagRibbon />
@@ -50,7 +55,7 @@ export function ArcadeShell({
           <span
             className="arcade-clock"
             data-buzzer={
-              seconds !== null && seconds > 0 && seconds <= 5
+              !calmPhase && seconds !== null && seconds > 0 && seconds <= 5
                 ? "near"
                 : undefined
             }
@@ -64,7 +69,11 @@ export function ArcadeShell({
       </header>
       {board && (
         <p className="arcade-audience">
-          <span className="audience-pill">{players} TERPS PLAYING LIVE</span>
+          <span className="audience-pill">
+            {seconds === null
+              ? `${players} ${playerLabel} · FINAL`
+              : `${players} ${playerLabel} PLAYING LIVE`}
+          </span>
         </p>
       )}
       {children}

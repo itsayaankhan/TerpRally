@@ -85,10 +85,16 @@ export function ClutchCourt({
     Boolean(submit) &&
     play.part === "reproduce" &&
     !locked &&
-    now < Date.parse(play.endsAt);
+    now < Date.parse(play.endsAt) - 150;
 
   async function lock(sequence: PositionId[]) {
-    if (!submit || !canPlay || inFlight.current || sequence.length === 0)
+    if (
+      !submit ||
+      !canPlay ||
+      inFlight.current ||
+      sequence.length === 0 ||
+      now >= Date.parse(play.endsAt) - 150
+    )
       return;
     inFlight.current = true;
     setSaving(true);
@@ -205,12 +211,12 @@ export function ClutchCourt({
             />
             <text
               x="200"
-              y="365"
+              y="381"
               fill="#ffffff"
-              fillOpacity=".85"
+              fillOpacity=".42"
               textAnchor="middle"
-              fontSize="13"
-              letterSpacing="4"
+              fontSize="10"
+              letterSpacing="3.5"
               fontWeight="900"
             >
               XFINITY PLAYBOOK
@@ -294,7 +300,7 @@ export function ClutchCourt({
         </div>
         {!board && (
           <div className="clutch-controls">
-            <div className="clutch-progress" aria-hidden="true">
+            <span className="clutch-progress" aria-hidden="true">
               {Array.from({ length: play.length }, (_, idx) => {
                 const filled =
                   play.part === "watch"
@@ -304,7 +310,7 @@ export function ClutchCourt({
                   <i key={idx} className={filled ? "filled" : undefined} />
                 );
               })}
-            </div>
+            </span>
             <p role="status">
               {!saving && (
                 <strong className="clutch-phase">

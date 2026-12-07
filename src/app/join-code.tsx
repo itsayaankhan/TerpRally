@@ -19,9 +19,12 @@ export default function JoinCode() {
           <span className="eyebrow">MARYLAND BASKETBALL</span>
           <h1>
             Win the
-            <br /> halftime<span className="opponent">Maryland game show</span>
+            <br /> halftime <span className="opponent">Maryland game show</span>
           </h1>
-          <p>Make buckets, remember the play, and bring your best take.</p>
+          <p>
+            Drain moving-hoop buckets, nail the Clutch Time playbook, and win
+            the Terp Takes crowd vote.
+          </p>
           <div className="entry-court" aria-hidden="true">
             <i />
           </div>
@@ -46,8 +49,12 @@ export default function JoinCode() {
             <div className="join-fields">
               <input
                 id="code"
+                placeholder="ABC123"
                 value={code}
-                onChange={(event) => setCode(event.target.value)}
+                onChange={(event) => {
+                  setCode(event.target.value.toUpperCase());
+                  if (error) setError("");
+                }}
                 autoCapitalize="characters"
                 autoComplete="off"
                 spellCheck={false}

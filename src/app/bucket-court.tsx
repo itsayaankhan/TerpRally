@@ -731,24 +731,38 @@ export function ContinuousBucketCourt({
     };
   }, []);
 
-  const onLanding = useCallback((shot: AirborneShot) => {
-    setAirborne((current) => current.filter((entry) => entry.id !== shot.id));
-    if (shot.trajectory.made) {
-      setSwishes((count) => count + 1);
-      setStreak((count) => count + 1);
-      playSwish();
-    } else {
+  const onLanding = useCallback(
+    (shot: AirborneShot) => {
+      setAirborne((current) => current.filter((entry) => entry.id !== shot.id));
+      if (shot.trajectory.made) {
+        setSwishes((count) => count + 1);
+        setStreak((count) => count + 1);
+        playSwish();
+        setFeedback(
+          shot.trajectory.precision >= 800 ? "PURE SWISH!" : "SWISH!",
+        );
+        return;
+      }
       setStreak(0);
       playMiss();
-    }
-    setFeedback(
-      shot.trajectory.made
-        ? "SWISH!"
-        : shot.trajectory.model === "court" && shot.trajectory.rimContact
-          ? "Off the rim"
-          : "Missed",
-    );
-  }, []);
+      if (shot.trajectory.model === "court") {
+        if (shot.trajectory.rimContact) {
+          setFeedback("Off the rim!");
+          return;
+        }
+        const dx = shot.trajectory.targetX - shot.trajectory.rimX;
+        const dz = (shot.trajectory.targetDepth - (hoop.depth ?? 0.78)) / 1.75;
+        if (Math.abs(dx) > Math.abs(dz)) {
+          setFeedback(dx < 0 ? "Wide left" : "Wide right");
+        } else {
+          setFeedback(dz < 0 ? "Too short" : "Too long");
+        }
+        return;
+      }
+      setFeedback("Missed");
+    },
+    [hoop.depth],
+  );
 
   function clear(event: PointerEvent<SVGSVGElement>) {
     if (held.current?.pointer !== event.pointerId) return;
@@ -882,13 +896,18 @@ export function ContinuousBucketCourt({
         onLostPointerCapture={clear}
       />
       <div className="shot-caption" aria-live="polite">
-        <span>Lead the rim. Keep shooting until the buzzer.</span>
-        {feedback && (
+        {feedback ? (
           <strong
-            className={feedback === "SWISH!" ? "shot-made" : "shot-missed"}
+            className={
+              feedback.includes("SWISH")
+                ? "shot-made shot-feedback-pill"
+                : "shot-missed shot-feedback-pill"
+            }
           >
             {feedback}
           </strong>
+        ) : (
+          <span>Lead the moving rim. Keep shooting until the buzzer.</span>
         )}
         {issue && <span className="arcade-error">{issue}</span>}
       </div>
