@@ -570,6 +570,15 @@ export default function LobbyScreen({
             ◆
           </span>
           <p className="show-kicker">BUZZER · ROUND COMPLETE</p>
+          {!board && arcade.participant && arcade.nextGame !== "terpTakes" && (
+            <p className="transition-score-pill">
+              Bucket Blitz:{" "}
+              <strong>
+                {arcade.participant.baskets}{" "}
+                {arcade.participant.baskets === 1 ? "basket" : "baskets"}
+              </strong>
+            </p>
+          )}
           <h2>
             {arcade.nextGame === "terpTakes" ? "Terp Takes" : "Clutch Time"}
           </h2>
@@ -581,6 +590,12 @@ export default function LobbyScreen({
               ? "Write your best take. Then vote for the funniest."
               : "Watch the play. Remember the passes. Recreate the sequence."}
           </p>
+          {event && (
+            <p className="sponsor-strip">
+              <span>PLAYING FOR</span>
+              <strong>{event.reward}</strong>
+            </p>
+          )}
         </section>
       </ArcadeShell>
     );
@@ -652,7 +667,13 @@ export default function LobbyScreen({
         </button>
       )}
       <section
-        className={stage === "bucketBlitz" ? "matchup matchup-live" : "matchup"}
+        className={
+          stage === "bucketBlitz"
+            ? "matchup matchup-live"
+            : board
+              ? "matchup"
+              : "matchup player-matchup"
+        }
       >
         <div className="match-meta">
           <span className="eyebrow">MARYLAND BASKETBALL</span>
@@ -723,13 +744,16 @@ export default function LobbyScreen({
             {board && joinUrl && (
               <div className="share">
                 {qr && (
-                  <Image
-                    src={qr}
-                    alt="Scan to join TerpRally"
-                    width={256}
-                    height={256}
-                    unoptimized
-                  />
+                  <div className="qr-card">
+                    <Image
+                      src={qr}
+                      alt="Scan to join TerpRally"
+                      width={256}
+                      height={256}
+                      unoptimized
+                    />
+                    <span>SCAN TO PLAY</span>
+                  </div>
                 )}
                 <a href={joinUrl}>{joinUrl}</a>
               </div>

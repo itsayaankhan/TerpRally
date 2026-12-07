@@ -102,11 +102,11 @@ export function rallyPlan(
       attempts: [
         {
           ...bucket.attempts[0],
-          radius: 0.093,
+          radius: 0.106,
           motion: {
             travel: 0.145,
-            frequency: 0.16,
-            acceleration: 0.16,
+            frequency: 0.14,
+            acceleration: 0.14,
             flightMs: 590,
           },
         },

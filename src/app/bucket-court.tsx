@@ -22,6 +22,7 @@ import {
   shotPoint,
   type Hoop,
 } from "@/competition/bucket-blitz";
+import { playMiss, playSwish } from "./arcade-audio";
 import type {
   BucketPlayer,
   ContinuousShotRequest,
@@ -210,8 +211,8 @@ function Court({
           <stop offset="1" stopColor="#9a3619" />
         </radialGradient>
         <linearGradient id={`${id}-arena`} x2="0" y2="1">
-          <stop stopColor="#100c15" />
-          <stop offset="1" stopColor="#391421" />
+          <stop stopColor="#09090b" />
+          <stop offset="1" stopColor="#4a0711" />
         </linearGradient>
         <pattern
           id={`${id}-seats`}
@@ -221,8 +222,8 @@ function Court({
         >
           <path
             d="M1 8q4-7 9 0m2-4q2-4 6 0"
-            stroke="#ad827b"
-            strokeOpacity=".28"
+            stroke="#ffd520"
+            strokeOpacity=".22"
             fill="none"
           />
         </pattern>
@@ -249,12 +250,12 @@ function Court({
         strokeWidth="5"
         opacity=".9"
       />
-      <path d="M0 196h400v54H0Z" fill="#5d1028" />
+      <path d="M0 196h400v54H0Z" fill="#ce1126" />
       <path
-        d="M0 200h400"
-        stroke="#df8264"
-        strokeOpacity=".7"
-        strokeWidth="2"
+        d="M0 198h400"
+        stroke="#ffd520"
+        strokeOpacity=".92"
+        strokeWidth="3"
       />
       <g clipPath={`url(#${id}-floor)`}>
         <rect y="202" width={W} height="288" fill={`url(#${id}-wood)`} />
@@ -274,20 +275,20 @@ function Court({
         <path
           d="M117 209h166l142 274H-25Z"
           fill="none"
-          stroke="#fff0ce"
+          stroke="#ffffff"
           strokeWidth="2.5"
         />
         <path
           d="M173 210h54l36 162H137Z"
-          fill="#8a1933"
-          fillOpacity=".83"
-          stroke="#fff0ce"
-          strokeWidth="2"
+          fill="#ce1126"
+          fillOpacity=".88"
+          stroke="#ffffff"
+          strokeWidth="2.2"
         />
         <path
           d="M137 372a63 27 0 0 0 126 0m-123-2a60 26 0 0 1 120 0 M115 223C70 270 48 337 58 382c16 51 76 76 142 76s126-25 142-76c10-45-12-112-57-159"
           fill="none"
-          stroke="#fff0ce"
+          stroke="#ffffff"
           strokeWidth="2.5"
         />
         <path
@@ -607,7 +608,7 @@ export function BucketCourt({
           )
             return;
           const from = normalized(event);
-          if (Math.hypot(from.x - ballStart.x, from.y - ballStart.y) > 0.12)
+          if (Math.hypot(from.x - ballStart.x, from.y - ballStart.y) > 0.16)
             return;
           const { width, height } = event.currentTarget.getBoundingClientRect();
           held.current = {
@@ -718,6 +719,7 @@ export function ContinuousBucketCourt({
   const [feedback, setFeedback] = useState("");
   const [issue, setIssue] = useState("");
   const [swishes, setSwishes] = useState(0);
+  const [streak, setStreak] = useState(0);
   const held = useRef<{ pointer: number; from: Point } | null>(null);
   const inFlight = useRef(0);
   const active = useRef(true);
@@ -729,17 +731,38 @@ export function ContinuousBucketCourt({
     };
   }, []);
 
-  const onLanding = useCallback((shot: AirborneShot) => {
-    setAirborne((current) => current.filter((entry) => entry.id !== shot.id));
-    if (shot.trajectory.made) setSwishes((count) => count + 1);
-    setFeedback(
-      shot.trajectory.made
-        ? "SWISH!"
-        : shot.trajectory.model === "court" && shot.trajectory.rimContact
-          ? "Off the rim"
-          : "Missed",
-    );
-  }, []);
+  const onLanding = useCallback(
+    (shot: AirborneShot) => {
+      setAirborne((current) => current.filter((entry) => entry.id !== shot.id));
+      if (shot.trajectory.made) {
+        setSwishes((count) => count + 1);
+        setStreak((count) => count + 1);
+        playSwish();
+        setFeedback(
+          shot.trajectory.precision >= 800 ? "PURE SWISH!" : "SWISH!",
+        );
+        return;
+      }
+      setStreak(0);
+      playMiss();
+      if (shot.trajectory.model === "court") {
+        if (shot.trajectory.rimContact) {
+          setFeedback("Off the rim!");
+          return;
+        }
+        const dx = shot.trajectory.targetX - shot.trajectory.rimX;
+        const dz = (shot.trajectory.targetDepth - (hoop.depth ?? 0.78)) / 1.75;
+        if (Math.abs(dx) > Math.abs(dz)) {
+          setFeedback(dx < 0 ? "Wide left" : "Wide right");
+        } else {
+          setFeedback(dz < 0 ? "Too short" : "Too long");
+        }
+        return;
+      }
+      setFeedback("Missed");
+    },
+    [hoop.depth],
+  );
 
   function clear(event: PointerEvent<SVGSVGElement>) {
     if (held.current?.pointer !== event.pointerId) return;
@@ -824,6 +847,11 @@ export function ContinuousBucketCourt({
         <span>
           <strong>{score}</strong> {score === 1 ? "basket" : "baskets"}
         </span>
+        {streak >= 2 && (
+          <span className="streak-badge" aria-live="polite">
+            {streak} IN A ROW
+          </span>
+        )}
       </div>
       <Court
         hoop={hoop}
@@ -841,7 +869,7 @@ export function ContinuousBucketCourt({
           )
             return;
           const from = normalized(event);
-          if (Math.hypot(from.x - ballStart.x, from.y - ballStart.y) > 0.12)
+          if (Math.hypot(from.x - ballStart.x, from.y - ballStart.y) > 0.16)
             return;
           held.current = { pointer: event.pointerId, from };
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -868,13 +896,18 @@ export function ContinuousBucketCourt({
         onLostPointerCapture={clear}
       />
       <div className="shot-caption" aria-live="polite">
-        <span>Lead the rim. Keep shooting until the buzzer.</span>
-        {feedback && (
+        {feedback ? (
           <strong
-            className={feedback === "SWISH!" ? "shot-made" : "shot-missed"}
+            className={
+              feedback.includes("SWISH")
+                ? "shot-made shot-feedback-pill"
+                : "shot-missed shot-feedback-pill"
+            }
           >
             {feedback}
           </strong>
+        ) : (
+          <span>Lead the moving rim. Keep shooting until the buzzer.</span>
         )}
         {issue && <span className="arcade-error">{issue}</span>}
       </div>
