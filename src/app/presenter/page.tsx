@@ -239,9 +239,20 @@ export default function Presenter() {
         <section className="lobby">
           <div className="lobby-heading">
             <h2>Session {code}</h2>
-            {active && (
-              <span className="count">{active.participantCount} joined</span>
-            )}
+            <div className="presenter-badges">
+              {active && (
+                <span className={`status-pill status-${active.session.status}`}>
+                  {active.session.status === "completed"
+                    ? "FINAL"
+                    : active.session.status === "live"
+                      ? "LIVE"
+                      : "LOBBY"}
+                </span>
+              )}
+              {active && (
+                <span className="count">{active.participantCount} joined</span>
+              )}
+            </div>
           </div>
           <p>
             <Link href={joinPath}>Player lobby</Link> ·{" "}
@@ -258,6 +269,8 @@ export default function Presenter() {
               onFocus={(event) => event.target.select()}
             />
             <button
+              type="button"
+              className="btn-secondary"
               onClick={async () => {
                 try {
                   if (navigator.clipboard)
@@ -301,6 +314,8 @@ export default function Presenter() {
           {active?.format === "arcade" && active.stage !== "results" && (
             <div className="join-fields">
               <button
+                type="button"
+                className="btn-danger"
                 disabled={pending}
                 onClick={() => {
                   if (!window.confirm("End this session for every player?"))
@@ -404,6 +419,40 @@ export default function Presenter() {
           )}
           {active?.format === "arcade" && active.results && (
             <div className="notice">
+              <div
+                className="sponsor-recap"
+                aria-label="Sponsor engagement recap"
+              >
+                <p className="show-kicker">SPONSOR &amp; ATHLETICS RECAP</p>
+                <div className="sponsor-metrics">
+                  <div>
+                    <strong>{active.participantCount}</strong>
+                    <span>Terps joined</span>
+                  </div>
+                  <div>
+                    <strong>{active.bucket?.completedAttempts ?? 0}</strong>
+                    <span>Shots taken</span>
+                  </div>
+                  <div>
+                    <strong>
+                      {active.participantCount > 0
+                        ? `${Math.round((active.results.filter((r) => r.completedAttempts > 0 || (r.clutch?.attemptedSequences ?? 0) > 0).length / active.participantCount) * 100)}%`
+                        : "0%"}
+                    </strong>
+                    <span>Active completion</span>
+                  </div>
+                  <div>
+                    <strong>
+                      {active.championship?.distributedAt
+                        ? "Claimed"
+                        : active.championship?.winner
+                          ? "Ready"
+                          : "—"}
+                    </strong>
+                    <span>Reward status</span>
+                  </div>
+                </div>
+              </div>
               <h3>
                 {active.clutchTotalPositions
                   ? active.fullRally

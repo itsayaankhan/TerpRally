@@ -1718,3 +1718,159 @@ a:not(.brand) {
     display: none;
   }
 }
+
+/* Sponsor Banner, Presenter Hierarchy & Winner Claim QR */
+.sponsor-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.45rem;
+  padding: 0.35rem 0.85rem;
+  background: rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(255, 213, 32, 0.5);
+  border-radius: 999px;
+  font-size: 0.82rem;
+}
+
+.sponsor-strip span {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.sponsor-strip strong {
+  color: var(--gold);
+}
+
+.presenter-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.status-pill {
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: #000000;
+  color: var(--muted);
+}
+
+.status-pill.status-live {
+  border-color: var(--red-bright);
+  background: var(--red);
+  color: #ffffff;
+}
+
+.status-pill.status-completed {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.join-fields button.btn-secondary {
+  background: var(--surface-elevated);
+  color: #ffffff;
+  border: 1px solid var(--line-strong);
+}
+
+.join-fields button.btn-secondary:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: #24242d;
+}
+
+.join-fields button.btn-danger {
+  background: rgba(206, 17, 38, 0.18);
+  color: #ff9ca8;
+  border: 1px solid rgba(226, 24, 51, 0.55);
+}
+
+.join-fields button.btn-danger:hover:not(:disabled) {
+  background: var(--red);
+  color: #ffffff;
+}
+
+.sponsor-recap {
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--gold);
+  background: #0d0d11;
+}
+
+.sponsor-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+}
+
+.sponsor-metrics div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.sponsor-metrics strong {
+  font-family: var(--display-font);
+  font-size: 1.7rem;
+  color: var(--gold);
+  line-height: 1;
+}
+
+.sponsor-metrics span {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+
+.reward-prize-box {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 24rem;
+  margin: 0.75rem auto;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 213, 32, 0.45);
+}
+
+.reward-prize-box strong {
+  color: var(--gold);
+  font-size: 1.15rem;
+}
+
+.reward-prize-box small {
+  color: var(--muted);
+}
+
+.claim-status-pill {
+  display: inline-block;
+  margin: 0.35rem 0 0.85rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  background: var(--gold);
+  color: #000000;
+}
+
+.claim-status-pill.claimed {
+  background: #1a472a;
+  color: #a7f3d0;
+  border: 1px solid #34d399;
+}
+
+.reward-qr {
+  margin: 0.5rem auto 0.85rem;
+}
+
+.reward-ref-block {
+  margin-top: 0.5rem;
+}

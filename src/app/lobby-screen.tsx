@@ -590,6 +590,12 @@ export default function LobbyScreen({
               ? "Write your best take. Then vote for the funniest."
               : "Watch the play. Remember the passes. Recreate the sequence."}
           </p>
+          {event && (
+            <p className="sponsor-strip">
+              <span>PLAYING FOR</span>
+              <strong>{event.reward}</strong>
+            </p>
+          )}
         </section>
       </ArcadeShell>
     );

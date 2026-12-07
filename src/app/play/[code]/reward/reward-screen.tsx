@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import type { SessionState } from "@/competition/contracts";
 import { ArcadeShell } from "@/app/arcade-shell";
@@ -9,6 +11,8 @@ import { requestData } from "@/app/session-client";
 export function RewardScreen({ code }: { code: string }) {
   const [state, setState] = useState<SessionState | null>();
   const [error, setError] = useState("");
+  const [claimQr, setClaimQr] = useState("");
+
   useEffect(() => {
     const controller = new AbortController();
     void requestData<SessionState>(
@@ -41,6 +45,21 @@ export function RewardScreen({ code }: { code: string }) {
     state &&
     championship?.rewardReference &&
     state.serverNow >= championship.revealAt;
+
+  useEffect(() => {
+    if (!visible || !championship?.rewardReference) return;
+    let active = true;
+    const payload = `terprally:claim:${code}:${championship.rewardReference}`;
+    void QRCode.toDataURL(payload, { width: 220, margin: 1 })
+      .then((url) => {
+        if (active) setClaimQr(url);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [championship?.rewardReference, code, visible]);
+
   return (
     <ArcadeShell
       title="Champion reward"
@@ -51,24 +70,47 @@ export function RewardScreen({ code }: { code: string }) {
       <section className="champion-reveal">
         {visible ? (
           <>
-            <p className="show-kicker">FIRST PLACE</p>
+            <p className="show-kicker">FIRST PLACE · MARYLAND HALFTIME</p>
             <h3>{championship.winner}</h3>
             {performance !== undefined && (
               <p className="reward-performance">
                 {(performance * 100).toFixed(1)}% championship score
               </p>
             )}
-            <p>{state.session.event.reward}</p>
-            <p>{state.session.event.rewardNote}</p>
-            <p>
+            <div className="reward-prize-box">
+              <strong>{state.session.event.reward}</strong>
+              <small>{state.session.event.rewardNote}</small>
+            </div>
+            <span
+              className={
+                championship.distributedAt
+                  ? "claim-status-pill claimed"
+                  : "claim-status-pill"
+              }
+            >
+              {championship.distributedAt ? "REWARD CLAIMED" : "READY TO CLAIM"}
+            </span>
+            {claimQr && !championship.distributedAt && (
+              <div className="qr-card reward-qr">
+                <Image
+                  src={claimQr}
+                  alt="Winner reward claim QR code"
+                  width={220}
+                  height={220}
+                  unoptimized
+                />
+                <span>SHOW AT REWARDS TABLE</span>
+              </div>
+            )}
+            <p className="reward-ref-block">
               <strong>Private reward reference</strong>
               <br />
               <code>{championship.rewardReference}</code>
             </p>
-            <p>
+            <p className="rules">
               {championship.distributedAt
-                ? "The presenter marked this reward distributed."
-                : "Show this screen in your winning browser to the presenter to collect the example reward."}
+                ? "Maryland Athletics staff marked this reward distributed."
+                : "Present this winning browser screen to the presenter or Maryland Athletics Rewards table to verify and claim your prize."}
             </p>
           </>
         ) : (
@@ -80,7 +122,9 @@ export function RewardScreen({ code }: { code: string }) {
           </p>
         )}
       </section>
-      <Link href={`/play/${code}`}>Back to the rally</Link>
+      <p className="notice">
+        <Link href={`/play/${code}`}>Back to the rally</Link>
+      </p>
     </ArcadeShell>
   );
 }
