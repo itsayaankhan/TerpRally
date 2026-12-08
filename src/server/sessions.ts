@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { isJoinCode, normalizeJoinCode } from "@/competition/codes";
 import type { PublicQuestion, SessionState } from "@/competition/contracts";
@@ -9,11 +9,21 @@ import { visibleText } from "@/competition/text";
 import { getPhaseOne } from "@/competition/timeline";
 import { database } from "./db";
 import { authorized, digest } from "./presenter";
-import { bucketSnapshot, saveBucketShot, type SessionRow } from "./bucket";
+import {
+  bucketSnapshot,
+  saveBucketShot,
+  saveContinuousShot,
+  type SessionRow,
+} from "./bucket";
 import { isShotInput } from "@/competition/bucket-blitz";
 import { saveClutchPlay } from "./clutch";
-import { clutchRound, isReproduction } from "@/competition/clutch-time";
-import { bucketRound, type GamePlan } from "@/competition/game-plan";
+import { isMemoryInput } from "@/competition/clutch-time";
+import { rallyPlan } from "@/competition/game-plan";
+
+import { prompts } from "@/competition/terp-takes";
+import { moderateText, safeDisplayName } from "./moderation";
+import { mutateTake } from "./takes";
+import { SessionStateError, sqlState } from "./session-errors";
 
 const cookieName = "terprally_player";
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -51,15 +61,17 @@ async function json(
 async function snapshot(
   code: string,
   token?: string,
-): Promise<SessionState | null> {
+  operator = false,
+): Promise<SessionState | "cancelled" | null> {
   const db = await database();
   const [session] = await db.query<SessionRow & Record<string, unknown>>(
     `select *, clock_timestamp() as server_now from rally.sessions where join_code = $1`,
     [code],
   );
   if (!session) return null;
+  if (session.cancelled_at) return "cancelled";
   if (session.game_plan)
-    return bucketSnapshot(code, session, session.game_plan, token);
+    return bucketSnapshot(code, session, session.game_plan, token, operator);
 
   const phase = getPhaseOne(
     session.starts_at?.getTime() ?? null,
@@ -128,15 +140,20 @@ async function snapshot(
     ...phase,
     serverNow: session.server_now.toISOString(),
     participantCount: participants.length,
-    participants: participants.map(({ displayName }) => ({ displayName })),
+    participants: participants.map(({ displayName }) => ({
+      displayName: safeDisplayName(displayName),
+    })),
     participant: player
-      ? { displayName: player.displayName, choiceIndex: player.choiceIndex }
+      ? {
+          displayName: safeDisplayName(player.displayName),
+          choiceIndex: player.choiceIndex,
+        }
       : null,
     question: question ?? null,
     results: finished
       ? placements(
           participants.map(({ displayName, score, yours }) => ({
-            displayName,
+            displayName: safeDisplayName(displayName),
             score,
             yours,
           })),
@@ -145,12 +162,56 @@ async function snapshot(
   };
 }
 
-function unavailable(error: unknown) {
+function unavailable(error: unknown, action: string, code?: string) {
+  const requestId = randomUUID();
+  const context = error instanceof SessionStateError ? error : undefined;
+  const cause = context?.cause ?? error;
   console.error(
-    "TerpRally session unavailable",
-    error instanceof Error ? error.name : "Unknown error",
+    JSON.stringify({
+      event: "TerpRally session unavailable",
+      requestId,
+      action,
+      code,
+      sessionId: context?.sessionId,
+      phase: context?.phase,
+      step: context?.step,
+      errorType: cause instanceof Error ? cause.name : typeof cause,
+      sqlState: sqlState(cause),
+      missingColumn:
+        sqlState(cause) === "42703" && cause instanceof Error
+          ? /^column "?(\w+(?:\.\w+)?)"? does not exist$/.exec(
+              cause.message,
+            )?.[1]
+          : undefined,
+      frames:
+        cause instanceof Error
+          ? cause.stack?.split("\n").slice(1, 5)
+          : undefined,
+    }),
   );
-  return fail("The session is temporarily unavailable.", 503);
+  const codeValue =
+    cause && typeof cause === "object" && "code" in cause
+      ? cause.code
+      : undefined;
+  const state = sqlState(cause);
+  const temporary =
+    state?.startsWith("08") ||
+    ["57P01", "57P03", "40001", "40P01", "53300"].includes(state ?? "") ||
+    [
+      "ECONNREFUSED",
+      "ECONNRESET",
+      "ETIMEDOUT",
+      "EPIPE",
+      "CONNECT_TIMEOUT",
+    ].includes(String(codeValue ?? ""));
+  const response = fail(
+    temporary
+      ? "The session is temporarily unavailable."
+      : `The server could not read or update this rally. Share reference ${requestId} with the presenter.`,
+    temporary ? 503 : 500,
+  );
+  response.headers.set("X-Request-ID", requestId);
+  return response;
 }
 
 export async function createSession(request: NextRequest) {
@@ -173,7 +234,7 @@ export async function createSession(request: NextRequest) {
       !opponent ||
       !venue ||
       !reward ||
-      (mode !== "standard" && mode !== "accelerated") ||
+      (mode !== "standard" && mode !== "accelerated" && mode !== "showcase") ||
       typeof tipoff !== "string" ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(
         tipoff,
@@ -189,11 +250,7 @@ export async function createSession(request: NextRequest) {
     if (!title)
       return fail("Enter an event title with 2–80 visible characters.", 400);
 
-    const plan: GamePlan = [
-      bucketRound(mode),
-      { game: "transition", seconds: 5 },
-      clutchRound(mode === "standard", randomInt),
-    ];
+    const plan = rallyPlan(mode, randomInt, prompts[randomInt(prompts.length)]);
     const db = await database();
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const code = Array.from(
@@ -237,11 +294,66 @@ export async function createSession(request: NextRequest) {
     }
     return fail("Could not allocate a join code. Try again.", 503);
   } catch (error) {
-    return unavailable(error);
+    return unavailable(error, "create");
   }
 }
 
-type SessionAction = "read" | "join" | "answer" | "start" | "shot" | "play";
+type SessionAction =
+  "read" | "join" | "answer" | "start" | "shot" | "play" | "cancel";
+
+export async function takesAction(
+  request: NextRequest,
+  rawCode: string,
+  action: "take" | "vote" | "hide" | "distribute",
+) {
+  const code = normalizeJoinCode(rawCode);
+  if (!isJoinCode(code)) return fail("Session not found.", 404);
+  try {
+    if ((action === "hide" || action === "distribute") && !authorized(request))
+      return fail("Operator authorization required.", 401);
+    if (action === "distribute") {
+      const db = await database();
+      const [result] = await db.query<{ ok: boolean }>(
+        "select rally.distribute_reward($1) as ok",
+        [code],
+      );
+      return result.ok
+        ? respond({ accepted: true })
+        : fail("No finalized reward exists.", 409);
+    }
+    const token = identity(request);
+    if (!token && action !== "hide")
+      return fail("Join the rally before playing.", 403);
+    const input = await json(request);
+    if (!input) return fail("Invalid request.", 400);
+    const outcome = await mutateTake(code, action, input, token);
+    switch (outcome) {
+      case "ok":
+        return respond({ accepted: true });
+      case "moderated":
+        return fail(
+          "Keep it game-day friendly! Please revise your response before submitting.",
+          422,
+        );
+      case "limited":
+        return fail("Take a few seconds before submitting again.", 429);
+      case "length":
+        return fail("Enter a response between 1 and 120 characters.", 400);
+      case "not_joined":
+        return fail("Join the rally before playing.", 403);
+      case "missing":
+        return fail("Terp Takes is unavailable.", 404);
+      case "closed":
+        return fail("This phase has ended.", 409);
+      case "duplicate":
+        return fail("Your submission was already saved.", 409);
+      default:
+        return fail("That option is no longer available.", 409);
+    }
+  } catch (error) {
+    return unavailable(error, action, code);
+  }
+}
 
 export async function handleSession(
   request: NextRequest,
@@ -250,13 +362,36 @@ export async function handleSession(
 ) {
   const code = normalizeJoinCode(rawCode);
   try {
-    if (action === "start" && !authorized(request))
+    if ((action === "start" || action === "cancel") && !authorized(request))
       return fail("Operator authorization required.", 401);
     if (!isJoinCode(code)) return fail("Session not found.", 404);
 
+    if (action === "cancel") {
+      const db = await database();
+      const [cancelled] = await db.query<{ id: string }>(
+        `update rally.sessions set cancelled_at = coalesce(cancelled_at, clock_timestamp())
+         where join_code = $1 and game_plan is not null and finalized_at is null
+         and (starts_at is null or clock_timestamp() < starts_at + make_interval(secs => (
+           select sum((phase->>'seconds')::int)::int from jsonb_array_elements(game_plan) phase
+         )))
+         returning id`,
+        [code],
+      );
+      return cancelled
+        ? respond({ cancelled: true })
+        : fail("Only an unfinished arcade session can be cancelled.", 409);
+    }
+
     const publicView =
       action === "start" ||
-      request.nextUrl.searchParams.get("view") === "board";
+      ["board", "operator"].includes(
+        request.nextUrl.searchParams.get("view") ?? "",
+      );
+    if (
+      request.nextUrl.searchParams.get("view") === "operator" &&
+      !authorized(request)
+    )
+      return fail("Operator authorization required.", 401);
     const existing = publicView ? undefined : identity(request);
     const token =
       action === "read" && !publicView
@@ -267,7 +402,14 @@ export async function handleSession(
       if (!token) return fail("Open the player lobby first.", 400);
       const input = await json(request);
       if (!input) return fail("Send a JSON request.", 400);
-      const name = visibleText(input.displayName, 2, 24);
+      const screened =
+        action === "join" ? moderateText(input.displayName, 2, 24) : null;
+      const name = screened?.text;
+      if (screened?.error === "moderation")
+        return fail(
+          "Keep it game-day friendly! Please choose another name.",
+          422,
+        );
       const choice = input.choiceIndex;
       if (action === "join" && !name)
         return fail("Enter 2–24 visible characters.", 400);
@@ -313,6 +455,49 @@ export async function handleSession(
     if (action === "shot") {
       if (!token) return fail("Open the player lobby first.", 400);
       const input = await json(request);
+      if (input && "shotId" in input) {
+        if (
+          typeof input.shotId !== "string" ||
+          !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(
+            input.shotId,
+          ) ||
+          "attemptId" in input ||
+          (input.releasedAtMs !== undefined &&
+            (typeof input.releasedAtMs !== "number" ||
+              !Number.isSafeInteger(input.releasedAtMs) ||
+              input.releasedAtMs < 0)) ||
+          !isShotInput(input)
+        )
+          return fail("Send a valid shooting gesture and shot ID.", 400);
+        const result = await saveContinuousShot(code, token, {
+          shotId: input.shotId,
+          releasedAtMs:
+            typeof input.releasedAtMs === "number"
+              ? input.releasedAtMs
+              : undefined,
+          directionX: input.directionX,
+          directionY: input.directionY,
+          power: input.power,
+        });
+        if (typeof result !== "string") return respond(result);
+        switch (result) {
+          case "missing":
+            return fail("Session not found.", 404);
+          case "closed":
+            return fail("Bucket Blitz is closed.", 409);
+          case "duplicate":
+            return fail(
+              "That shot ID was already used for another gesture.",
+              409,
+            );
+          case "limited":
+            return fail("Shoot again in a moment.", 429);
+          case "not_joined":
+            return fail("Join the session before shooting.", 403);
+          default:
+            return fail("This shot is unavailable.", 400);
+        }
+      }
       if (
         !input ||
         typeof input.attemptId !== "string" ||
@@ -360,7 +545,7 @@ export async function handleSession(
         !Number.isInteger(input.ordinal) ||
         input.ordinal < 0 ||
         input.ordinal >= 3 ||
-        !isReproduction(input.positions)
+        !isMemoryInput(input.positions)
       ) {
         return fail("Send a valid Clutch Time play.", 400);
       }
@@ -378,7 +563,7 @@ export async function handleSession(
         case "not_joined":
           return fail("Join the session before submitting.", 403);
         case "invalid":
-          return fail("Use the required number of court positions.", 400);
+          return fail("Enter a valid set of court positions.", 400);
         default:
           throw new Error("Unexpected Clutch Time submission outcome.");
       }
@@ -395,7 +580,7 @@ export async function handleSession(
         await db.query(
           `update rally.sessions
            set starts_at = date_trunc('milliseconds', clock_timestamp()) + make_interval(secs => countdown_seconds)
-           where join_code = $1 and starts_at is null`,
+           where join_code = $1 and starts_at is null and cancelled_at is null`,
           [code],
         );
       } else {
@@ -403,8 +588,16 @@ export async function handleSession(
       }
     }
 
-    const state = await snapshot(code, token);
+    const state = await snapshot(
+      code,
+      token,
+      action === "read" &&
+        request.nextUrl.searchParams.get("view") === "operator" &&
+        authorized(request),
+    );
     if (!state) return fail("Session not found.", 404);
+    if (state === "cancelled")
+      return fail("The operator ended this session.", 410);
     const response = respond(state);
     if (action === "read" && token && !existing) {
       response.cookies.set(cookieName, token, {
@@ -418,6 +611,6 @@ export async function handleSession(
     }
     return response;
   } catch (error) {
-    return unavailable(error);
+    return unavailable(error, action, code);
   }
 }

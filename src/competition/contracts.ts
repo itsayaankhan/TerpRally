@@ -1,7 +1,7 @@
 import type { PositionId } from "./clutch-time.ts";
 import type { Hoop, ShotInput } from "./bucket-blitz.ts";
 
-export type Mode = "accelerated" | "standard";
+export type Mode = "accelerated" | "standard" | "showcase";
 export type Stage = "lobby" | "trivia" | "results";
 
 export type SessionStatus = "lobby" | "live" | "completed";
@@ -100,6 +100,20 @@ export interface ShotRequest extends ShotInput {
   ordinal?: number;
 }
 
+export interface ContinuousShotRequest extends ShotInput {
+  shotId: string;
+  releasedAtMs?: number;
+}
+
+export interface ContinuousShotReceipt {
+  shotId: string;
+  hoopX?: number;
+  made: boolean;
+  precision: number;
+  baskets: number;
+  shots: number;
+}
+
 export interface BucketShot {
   id: string;
   ordinal: number;
@@ -133,6 +147,7 @@ export interface ClutchState {
   endsAt: string;
   completed: number;
   locked: boolean;
+  submittedCount?: number;
   shownSequence: PositionId[] | null;
 }
 
@@ -144,6 +159,15 @@ export interface ClutchResult {
 
 export interface ArcadeResult extends BucketResult {
   clutch: ClutchResult | null;
+  rank?: number;
+  creativePerformance?: number;
+  performance?: number;
+}
+
+export interface ChampionshipWeights {
+  basketball: number;
+  memory: number;
+  creativity: number;
 }
 
 export interface ArcadeSessionState {
@@ -152,18 +176,53 @@ export interface ArcadeSessionState {
   participantCount: number;
   participant: BucketPlayer | null;
   serverNow: string;
-  stage: "lobby" | "bucketBlitz" | "transition" | "clutchTime" | "results";
+  stage:
+    | "lobby"
+    | "bucketBlitz"
+    | "transition"
+    | "clutchTime"
+    | "results"
+    | "reveal"
+    | "takesIntro"
+    | "takesSubmit"
+    | "takesVote"
+    | "takesOutro";
   stageEndsAt: string | null;
   roundIndex: number | null;
   bucket: {
     totalAttempts: number | null;
+    continuousHoop?: Hoop;
+    slot?: { ordinal: number; endsAt: string };
     completedAttempts: number;
     baskets: number;
   } | null;
   stageStartsAt: string | null;
+  nextGame?: "clutchTime" | "terpTakes" | "championship";
   clutch: ClutchState | null;
   clutchTotalPositions: number | null;
   results: ArcadeResult[] | null;
+  championshipDemo?: true;
+  championshipWeights?: ChampionshipWeights;
+  fullRally?: true;
+  takes?: {
+    prompt: string;
+    responses: number;
+    votes: number;
+    assigned: number;
+    submitted: boolean;
+    matchup: { id: string; left: string; right: string } | null;
+    moderation?: {
+      rejected: number;
+      entries: { id: string; text: string; hidden: boolean }[];
+    };
+  };
+  championship?: {
+    winner: string | null;
+    revealAt: string;
+    rewardReference: string | null;
+    distributedAt?: string | null;
+    creativeScored?: boolean;
+  };
 }
 
 export type SessionState = LegacySessionState | ArcadeSessionState;

@@ -12,77 +12,68 @@ export default function JoinCode() {
   const [error, setError] = useState("");
 
   return (
-    <main className="shell">
+    <main className="shell entry-shell">
       <Brand />
-      <section className="matchup">
-        <div className="match-meta">
-          <span className="eyebrow">MARYLAND TERRAPINS BASKETBALL</span>
-          <span className="demo">XFINITY CENTER · HALFTIME</span>
-        </div>
-        <h1>
-          TERP RALLY<span className="opponent">HALFTIME COMPETITION</span>
-        </h1>
-        <p className="game-time">
-          Compete live from your seat for Maryland game-day rewards.
-        </p>
-        <div className="round-pills" aria-label="Competition rounds">
-          <span className="round-pill">
-            <strong>01</strong> Bucket Blitz
-          </span>
-          <span className="round-pill">
-            <strong>02</strong> Clutch Time
-          </span>
-          <span className="round-pill">
-            <strong>03</strong> Podium Reveal
-          </span>
-        </div>
-      </section>
-      <section className="lobby">
-        <div className="lobby-heading">
-          <h2>Join a live session</h2>
-          <span className="count">6-CHARACTER CODE</span>
-        </div>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const normalized = normalizeJoinCode(code);
-            if (!isJoinCode(normalized)) {
-              setError(
-                "Enter the six-character code from the presentation board.",
-              );
-              return;
-            }
-            router.push(`/play/${normalized}`);
-          }}
-        >
-          <label htmlFor="code" className="field-label">
-            Arena join code
-          </label>
-          <div className="join-fields">
-            <input
-              id="code"
-              className="code-input"
-              placeholder="e.g. TERP26"
-              value={code}
-              onChange={(event) => setCode(event.target.value.toUpperCase())}
-              autoCapitalize="characters"
-              autoComplete="off"
-              maxLength={8}
-              required
-            />
-            <button>Enter lobby</button>
+      <div className="entry-layout">
+        <section className="matchup entry-hero">
+          <span className="eyebrow">MARYLAND BASKETBALL</span>
+          <h1>
+            Win the
+            <br /> halftime <span className="opponent">Maryland game show</span>
+          </h1>
+          <p>
+            Drain moving-hoop buckets, nail the Clutch Time playbook, and win
+            the Terp Takes crowd vote.
+          </p>
+          <div className="entry-court" aria-hidden="true">
+            <i />
           </div>
-          {error && (
-            <p className="notice" role="alert">
-              {error}
-            </p>
-          )}
-        </form>
-        <p className="notice presenter-link-row">
-          Running the jumbotron?{" "}
-          <Link href="/presenter">Open presenter controls</Link>
-        </p>
-      </section>
+        </section>
+        <section className="lobby entry-join">
+          <h2>Join the rally</h2>
+          <p>Use the six-character code from the stadium screen.</p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const normalized = normalizeJoinCode(code);
+              if (!isJoinCode(normalized)) {
+                setError(
+                  "Enter the six-character code from the presentation board.",
+                );
+                return;
+              }
+              router.push(`/play/${normalized}`);
+            }}
+          >
+            <label htmlFor="code">Join code</label>
+            <div className="join-fields">
+              <input
+                id="code"
+                placeholder="ABC123"
+                value={code}
+                onChange={(event) => {
+                  setCode(event.target.value.toUpperCase());
+                  if (error) setError("");
+                }}
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={6}
+                required
+              />
+              <button>Open lobby</button>
+            </div>
+            {error && (
+              <p className="notice" role="alert">
+                {error}
+              </p>
+            )}
+          </form>
+          <p className="notice">
+            <Link href="/presenter">Presenter controls</Link>
+          </p>
+        </section>
+      </div>
     </main>
   );
 }

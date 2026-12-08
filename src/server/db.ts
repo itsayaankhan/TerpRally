@@ -1,11 +1,13 @@
 import "server-only";
 import { PGlite } from "@electric-sql/pglite";
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import postgres from "postgres";
 import { databaseUrl } from "./env";
+import { localMigrations } from "./local-migrations";
 
 interface Database {
+  refreshSchema?: () => Promise<void>;
   query<Row extends Record<string, unknown>>(
     statement: string,
     parameters?: readonly unknown[],
@@ -15,49 +17,6 @@ interface Database {
 const state = globalThis as typeof globalThis & {
   rallyDatabase?: Promise<Database>;
 };
-
-async function migrate(db: PGlite) {
-  await db.exec(`create table if not exists public.schema_migrations (
-    filename text primary key,
-    applied_at timestamptz not null default clock_timestamp()
-  )`);
-  const files = (await readdir(resolve("supabase/migrations")))
-    .filter((name) => name.endsWith(".sql"))
-    .sort();
-
-  for (const filename of files) {
-    const recorded = await db.query(
-      "select 1 from public.schema_migrations where filename = $1",
-      [filename],
-    );
-    if (recorded.rows.length > 0) continue;
-
-    if (filename.startsWith("202612050001")) {
-      const installed = await db.query<{ events: string | null }>(
-        "select to_regclass('rally.events') as events",
-      );
-      if (installed.rows[0]?.events) {
-        await db.query(
-          "insert into public.schema_migrations (filename) values ($1) on conflict do nothing",
-          [filename],
-        );
-        continue;
-      }
-    }
-
-    const sql = await readFile(
-      resolve("supabase/migrations", filename),
-      "utf8",
-    );
-    await db.transaction(async (tx) => {
-      await tx.exec(sql);
-      await tx.query(
-        "insert into public.schema_migrations (filename) values ($1)",
-        [filename],
-      );
-    });
-  }
-}
 
 async function connect(): Promise<Database> {
   const url = databaseUrl();
@@ -76,8 +35,9 @@ async function connect(): Promise<Database> {
     throw new Error("DATABASE_URL is required on Vercel.");
 
   const db = new PGlite(resolve(".terprally-db"));
+  const refreshSchema = localMigrations(db, resolve("supabase/migrations"));
   try {
-    await migrate(db);
+    await refreshSchema();
     await db.exec(await readFile(resolve("supabase/seed.sql"), "utf8"));
   } catch (error) {
     await db.close();
@@ -85,6 +45,7 @@ async function connect(): Promise<Database> {
   }
 
   return {
+    ...(process.env.NODE_ENV === "development" ? { refreshSchema } : {}),
     async query<Row extends Record<string, unknown>>(
       statement: string,
       parameters = [],
@@ -99,5 +60,7 @@ export async function database() {
     delete state.rallyDatabase;
     throw error;
   });
-  return state.rallyDatabase;
+  const db = await state.rallyDatabase;
+  await db.refreshSchema?.();
+  return db;
 }

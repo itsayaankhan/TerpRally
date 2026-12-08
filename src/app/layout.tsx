@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "TerpRally | Maryland Terrapins Halftime Competition",
   description:
-    "Live multiplayer halftime game show for University of Maryland basketball at XFINITY Center.",
+    "An independent multiplayer halftime game show for Maryland basketball fans.",
 };
 
 export const viewport: Viewport = {

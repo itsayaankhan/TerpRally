@@ -26,9 +26,17 @@ export interface ClutchRound {
 export function clutchRound(
   standard: boolean,
   choose: (max: number) => number,
+  demo = false,
+  showcase = false,
 ): ClutchRound {
-  const lengths = standard ? [4, 5, 6] : [3, 4];
-  const slotMs = standard ? 20_000 : 17_000;
+  const lengths = showcase
+    ? [8]
+    : standard
+      ? [5, 7, 9]
+      : demo
+        ? [5, 7]
+        : [3, 4];
+  const slotMs = showcase ? 15_000 : standard ? 16_000 : demo ? 13_000 : 17_000;
   return {
     game: "clutchTime",
     seconds: (slotMs * lengths.length) / 1000,
@@ -43,11 +51,36 @@ export function clutchRound(
       return sequence;
     }),
     slotMs,
-    prepareMs: 1300,
-    leadMs: 1150,
-    cueMs: 950,
-    settleMs: 650,
+    prepareMs: 1000,
+    leadMs: 800,
+    cueMs: 650,
+    settleMs: 450,
   };
+}
+
+export function isClutchRound(round: ClutchRound) {
+  return (
+    Array.isArray(round.sequences) &&
+    round.sequences.length > 0 &&
+    round.sequences.length <= 3 &&
+    [
+      round.slotMs,
+      round.prepareMs,
+      round.leadMs,
+      round.cueMs,
+      round.settleMs,
+    ].every((value) => Number.isSafeInteger(value) && value > 0) &&
+    round.seconds * 1000 === round.slotMs * round.sequences.length &&
+    round.sequences.every(
+      (sequence) =>
+        isReproduction(sequence) &&
+        round.prepareMs +
+          round.leadMs +
+          round.cueMs * sequence.length +
+          round.settleMs <
+          round.slotMs,
+    )
+  );
 }
 
 export function clutchWindow(
@@ -56,7 +89,7 @@ export function clutchWindow(
   ordinal: number,
 ) {
   const sequence = round.sequences[ordinal];
-  if (!sequence) return null;
+  if (!isReproduction(sequence)) return null;
   const prepareAt = start + ordinal * round.slotMs;
   const watchAt = prepareAt + round.prepareMs;
   const cueAt = watchAt + round.leadMs;
@@ -88,15 +121,43 @@ export function clutchPhase(round: ClutchRound, start: number, now: number) {
   return { ordinal, part, ...window } as const;
 }
 
+export function visibleClutchCue(
+  part: "prepare" | "watch" | "ready" | "reproduce",
+  sequence: readonly PositionId[] | null,
+  elapsed: number,
+  cueMs: number,
+) {
+  if (
+    !sequence ||
+    (part !== "prepare" && part !== "watch") ||
+    elapsed < 0 ||
+    elapsed % cueMs >= cueMs * 0.77
+  )
+    return null;
+  const index = Math.floor(elapsed / cueMs);
+  const active = sequence[index];
+  return active ? { index, active, prior: sequence[index - 1] } : null;
+}
+
 export function isReproduction(
   value: unknown,
   length?: number,
 ): value is PositionId[] {
   return (
-    Array.isArray(value) &&
+    isMemoryInput(value) &&
     value.length >= 3 &&
-    value.length <= 6 &&
-    (length === undefined || value.length === length) &&
+    (length === undefined || value.length === length)
+  );
+}
+
+export function isMemoryInput(
+  value: unknown,
+  maximum = 9,
+): value is PositionId[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= maximum &&
     value.every((id) => positions.some((position) => position.id === id))
   );
 }

@@ -3,14 +3,26 @@
 import Image from "next/image";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { useCallback, useEffect, useState } from "react";
-import type { SessionState, ShotRequest } from "@/competition/contracts";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type {
+  ContinuousShotReceipt,
+  ContinuousShotRequest,
+  SessionState,
+  ShotRequest,
+} from "@/competition/contracts";
 import type { PositionId } from "@/competition/clutch-time";
 import { ClutchCourt } from "./clutch-court";
+import { ChampionshipScorecard } from "./championship-scorecard";
 import { ArcadeShell } from "./arcade-shell";
-import { BucketBoard, BucketCourt } from "./bucket-court";
+import {
+  BucketBoard,
+  BucketCourt,
+  ContinuousBucketCourt,
+} from "./bucket-court";
 import { Brand } from "./brand";
-import { post, requestData } from "./session-client";
+import { post, requestData, RequestError } from "./session-client";
+
+import { TerpTakes } from "./terp-takes";
 
 export default function LobbyScreen({
   code,
@@ -23,9 +35,12 @@ export default function LobbyScreen({
   const [latest, setLatest] = useState<{
     snapshot: SessionState;
     receivedAt: number;
+    clockOffset: number;
   }>();
   const state = latest?.snapshot;
   const [connectionError, setConnectionError] = useState("");
+  const [missing, setMissing] = useState(false);
+  const [internalFailure, setInternalFailure] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [name, setName] = useState("");
@@ -33,7 +48,9 @@ export default function LobbyScreen({
   const [qr, setQr] = useState("");
   const [joinUrl, setJoinUrl] = useState("");
   const [tick, setTick] = useState(0);
-  const [bucketFlight, setBucketFlight] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [pollPaused, setPollPaused] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
   const accept = useCallback((snapshot: SessionState) => {
     const receivedAt = performance.now();
     setLatest((current) => {
@@ -47,43 +64,103 @@ export default function LobbyScreen({
             snapshot.participant?.choiceIndex == null) ||
           (current.snapshot.format === "arcade" &&
             snapshot.format === "arcade" &&
-            (current.snapshot.participant?.completedAttempts ?? 0) >
-              (snapshot.participant?.completedAttempts ?? 0)))
+            ((current.snapshot.participant?.completedAttempts ?? 0) >
+              (snapshot.participant?.completedAttempts ?? 0) ||
+              (current.snapshot.clutch?.locked &&
+                current.snapshot.clutch.ordinal === snapshot.clutch?.ordinal &&
+                !snapshot.clutch.locked))))
       )
         return current;
-      return { snapshot, receivedAt };
+      return {
+        snapshot,
+        receivedAt,
+        clockOffset: Math.max(
+          current?.clockOffset ?? -Infinity,
+          Date.parse(snapshot.serverNow) - receivedAt,
+        ),
+      };
     });
     setTick(receivedAt);
     setConnectionError("");
+    setPollPaused(false);
+    setInternalFailure(false);
   }, []);
 
   useEffect(() => {
     const controller = new AbortController();
     let poll: ReturnType<typeof setTimeout>;
+    let failures = 0;
+    let checking = false;
+    let finished = false;
     async function refresh() {
+      if (checking || finished) return;
+      checking = true;
       try {
         const next = await requestData<SessionState>(
           path + (board ? "?view=board" : ""),
           { signal: controller.signal },
         );
         if (!controller.signal.aborted) accept(next);
+        failures = 0;
+        finished = next.stage === "results";
       } catch (cause) {
-        if (!controller.signal.aborted)
+        if (
+          cause instanceof RequestError &&
+          cause.status === 410 &&
+          !controller.signal.aborted
+        ) {
+          finished = true;
+          setCancelled(true);
+        }
+        if (!controller.signal.aborted) {
+          failures += 1;
+          if (
+            !finished &&
+            cause instanceof RequestError &&
+            (cause.status === 404 || cause.status === 500)
+          ) {
+            finished = true;
+            setMissing(cause.status === 404);
+            setInternalFailure(cause.status === 500);
+            setPollPaused(true);
+          } else if (!finished && failures >= 3) {
+            setPollPaused(true);
+          }
           setConnectionError(
             cause instanceof Error ? cause.message : "Connection interrupted.",
           );
+        }
       } finally {
-        if (!controller.signal.aborted) poll = setTimeout(refresh, 1000);
+        checking = false;
+        if (!controller.signal.aborted && !finished) {
+          poll = setTimeout(
+            refresh,
+            failures
+              ? Math.min(6000, failures * 750)
+              : document.hidden
+                ? 2000
+                : 425 + Math.random() * 275,
+          );
+        }
       }
     }
+    function reconnectOnReturn() {
+      if (document.hidden || checking || finished) return;
+      clearTimeout(poll);
+      void refresh();
+    }
+    document.addEventListener("visibilitychange", reconnectOnReturn);
+    window.addEventListener("online", reconnectOnReturn);
     void refresh();
-    const timer = setInterval(() => setTick(performance.now()), 250);
+    const timer = setInterval(() => setTick(performance.now()), 100);
     return () => {
       controller.abort();
+      document.removeEventListener("visibilitychange", reconnectOnReturn);
+      window.removeEventListener("online", reconnectOnReturn);
       clearTimeout(poll);
       clearInterval(timer);
     };
-  }, [accept, board, path]);
+  }, [accept, board, path, refreshKey]);
 
   useEffect(() => {
     if (!board) return;
@@ -137,7 +214,9 @@ export default function LobbyScreen({
     stage === "results"
       ? state?.format === "arcade"
         ? state.clutchTotalPositions
-          ? "Two-game results"
+          ? state.fullRally
+            ? "Three-game results"
+            : "Two-game results"
           : "Bucket Blitz results"
         : "Archived trivia results"
       : stage === "trivia"
@@ -148,43 +227,329 @@ export default function LobbyScreen({
   const legacy = state?.format === "legacyTrivia" ? state : undefined;
   const arcade = state?.format === "arcade" ? state : undefined;
   const question = legacy?.question;
+  const bucketClock = useMemo(() => {
+    if (
+      !latest ||
+      latest.snapshot.format !== "arcade" ||
+      latest.snapshot.stage !== "bucketBlitz" ||
+      !latest.snapshot.stageStartsAt ||
+      !latest.snapshot.stageEndsAt
+    )
+      return undefined;
+    return {
+      startsAt: Date.parse(latest.snapshot.stageStartsAt),
+      endsAt: Date.parse(latest.snapshot.stageEndsAt),
+      serverAtReceipt: latest.clockOffset + latest.receivedAt,
+      receivedAt: latest.receivedAt,
+    };
+  }, [latest]);
   const participant = state?.participant;
 
   async function shoot(shot: ShotRequest) {
     setError("");
-    try {
-      const updated = await requestData<SessionState>(
-        `${path}/shot`,
-        post(shot),
-      );
-      accept(updated);
-      if (
-        updated.format === "arcade" &&
-        updated.participant?.lastShot?.id === shot.attemptId
-      ) {
-        return updated.participant.lastShot;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const updated = await requestData<SessionState>(`${path}/shot`, {
+          ...post(shot),
+          timeoutMs: 1200,
+        });
+        accept(updated);
+        return;
+      } catch (cause) {
+        if (
+          attempt === 0 &&
+          (!(cause instanceof RequestError) || cause.status >= 500)
+        )
+          continue;
+        // A request may have committed even if its response was lost.
+        const current = await requestData<SessionState>(path, {
+          timeoutMs: 1000,
+        }).catch(() => null);
+        if (current) accept(current);
+        if (
+          current?.format === "arcade" &&
+          current.participant?.lastShot?.id === shot.attemptId
+        )
+          return;
+        if (current?.stage === "bucketBlitz")
+          setError(
+            cause instanceof RequestError
+              ? cause.message
+              : "Shot confirmation interrupted.",
+          );
       }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Try again.");
+    }
+  }
+
+  async function submitShot(
+    shot: ContinuousShotRequest,
+  ): Promise<ContinuousShotReceipt> {
+    const payload = { ...post(shot), keepalive: true };
+    try {
+      return await requestData<ContinuousShotReceipt>(`${path}/shot`, {
+        ...payload,
+        timeoutMs: 1600,
+      });
+    } catch (error) {
+      if (error instanceof RequestError && error.status < 500) throw error;
+      return requestData<ContinuousShotReceipt>(`${path}/shot`, {
+        ...payload,
+        timeoutMs: 2300,
+      });
     }
   }
 
   async function submitPlay(ordinal: number, positions: PositionId[]) {
     setError("");
-    try {
-      const updated = await requestData<SessionState>(
-        `${path}/play`,
-        post({ ordinal, positions }),
-      );
-      accept(updated);
-      return true;
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Try again.");
-      return false;
+    const payload = post({ ordinal, positions });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const updated = await requestData<SessionState>(`${path}/play`, {
+          ...payload,
+          timeoutMs: 1600,
+        });
+        accept(updated);
+        return true;
+      } catch (cause) {
+        if (
+          attempt === 0 &&
+          (!(cause instanceof RequestError) || cause.status >= 500)
+        )
+          continue;
+        const current = await requestData<SessionState>(path).catch(() => null);
+        if (current) accept(current);
+        if (
+          current?.format === "arcade" &&
+          current.clutch?.ordinal === ordinal
+        ) {
+          if (current.clutch.locked) return true;
+          setError(
+            cause instanceof RequestError
+              ? cause.message
+              : "Play confirmation interrupted. Try again.",
+          );
+        }
+      }
     }
+    return false;
   }
 
-  if (arcade?.bucket && (arcade.stage === "bucketBlitz" || bucketFlight)) {
+  if (cancelled || missing) {
+    return (
+      <ArcadeShell
+        title={missing ? "Session not found" : "Session ended"}
+        seconds={null}
+        board={board}
+        players={0}
+      >
+        <section className="arcade-transition">
+          <p>
+            {missing
+              ? "Check the invitation code or ask the presenter for the current link."
+              : "The operator ended this session."}
+          </p>
+          <Link href="/">Join another session</Link>
+        </section>
+      </ArcadeShell>
+    );
+  }
+
+  const serverTime = latest
+    ? Date.parse(latest.snapshot.serverNow) +
+      Math.max(0, tick - latest.receivedAt)
+    : 0;
+  const nextClutchPlay =
+    arcade?.clutch &&
+    serverTime >= Date.parse(arcade.clutch.endsAt) &&
+    arcade.clutch.ordinal + 1 < arcade.clutch.count;
+  const expiredStage = arcade && (seconds === 0 || nextClutchPlay);
+  if (pollPaused || expiredStage) {
+    const championship =
+      arcade?.stage === "takesOutro" ||
+      (arcade?.stage === "clutchTime" && !nextClutchPlay && !arcade.fullRally);
+    return (
+      <ArcadeShell
+        title={
+          pollPaused
+            ? internalFailure
+              ? "Rally needs attention"
+              : "Reconnect to TerpRally"
+            : championship
+              ? "Final Whistle"
+              : "Next Up"
+        }
+        seconds={null}
+        board={board}
+        players={arcade?.participantCount ?? 0}
+      >
+        <section className="arcade-transition opening-show" aria-live="polite">
+          <span className="show-stripe" aria-hidden="true" />
+          <p>
+            {pollPaused
+              ? connectionError
+              : championship
+                ? "Preparing the championship…"
+                : "Syncing the next play…"}
+          </p>
+          {pollPaused && (
+            <button
+              type="button"
+              onClick={() => {
+                setPollPaused(false);
+                setInternalFailure(false);
+                setConnectionError("");
+                setRefreshKey((key) => key + 1);
+              }}
+            >
+              {internalFailure ? "Check again" : "Reconnect"}
+            </button>
+          )}
+        </section>
+      </ArcadeShell>
+    );
+  }
+
+  const revealSeconds =
+    arcade?.championship && latest
+      ? Math.ceil(
+          (Date.parse(arcade.championship.revealAt) -
+            Date.parse(arcade.serverNow) -
+            Math.max(0, tick - latest.receivedAt)) /
+            1000,
+        )
+      : 0;
+
+  if (arcade && revealSeconds > 0) {
+    return (
+      <ArcadeShell
+        title="Final Whistle"
+        seconds={revealSeconds}
+        board={board}
+        players={arcade.participantCount}
+      >
+        <section className="arcade-transition opening-show">
+          <span className="show-stripe" aria-hidden="true" />
+          <p>All plays are in</p>
+          <strong className="show-count" key={revealSeconds}>
+            {revealSeconds}
+          </strong>
+          <p>Champion reveal</p>
+        </section>
+      </ArcadeShell>
+    );
+  }
+
+  if (board && arcade?.championship && arcade.results) {
+    return (
+      <ArcadeShell
+        title="Championship"
+        seconds={null}
+        board
+        players={arcade.participantCount}
+      >
+        <section className="champion-reveal">
+          <p className="show-kicker">TERPRALLY · HALFTIME FINAL</p>
+          <h3>{arcade.championship.winner ?? "No eligible winner"}</h3>
+          {arcade.championship.winner && (
+            <p>Example reward · {arcade.session.event.reward}</p>
+          )}
+        </section>
+        <ol className="podium podium-results" aria-label="Podium">
+          {arcade.results
+            .filter((row) => row.rank && row.rank <= 3)
+            .map((row) => (
+              <li key={row.rank} className={`podium-card place-${row.rank}`}>
+                <strong className="podium-rank">#{row.rank}</strong>
+                <span className="podium-name">{row.displayName}</span>
+                <span className="podium-stat">
+                  {((row.performance ?? 0) * 100).toFixed(1)}%
+                </span>
+              </li>
+            ))}
+        </ol>
+      </ArcadeShell>
+    );
+  }
+
+  if (!board && arcade?.championship && arcade.results) {
+    const personal = arcade.results.find((row) => row.yours);
+    const { winner, rewardReference, creativeScored } = arcade.championship;
+
+    return (
+      <ArcadeShell
+        title="Championship results"
+        seconds={null}
+        board={false}
+        players={arcade.participantCount}
+      >
+        <section className="champion-reveal">
+          <h3>
+            {rewardReference
+              ? "You’re the champion!"
+              : winner
+                ? `${winner} wins`
+                : "No eligible winner"}
+          </h3>
+        </section>
+        {personal && <ChampionshipScorecard rally={arcade} player={personal} />}
+        {arcade.fullRally && !creativeScored && (
+          <p className="rules">
+            Voting coverage was too low. Bucket Blitz and Clutch Time determined
+            placement.
+          </p>
+        )}
+        {rewardReference && (
+          <p className="notice">
+            <Link href={`/play/${code}/reward`}>
+              Open your private reward and claim QR
+            </Link>
+          </p>
+        )}
+      </ArcadeShell>
+    );
+  }
+
+  if (arcade?.stage === "lobby" && seconds !== null) {
+    return (
+      <ArcadeShell
+        title="Halftime Show"
+        seconds={seconds}
+        board={board}
+        players={arcade.participantCount}
+      >
+        <section className="arcade-transition opening-show">
+          <span className="show-stripe" aria-hidden="true" />
+          <p>First up · Bucket Blitz</p>
+          <strong className="show-count" key={seconds}>
+            {seconds || "GO"}
+          </strong>
+          <p>Swipe up from the ball. Aim for the rim.</p>
+        </section>
+      </ArcadeShell>
+    );
+  }
+
+  if (arcade?.takes) {
+    return (
+      <ArcadeShell
+        title="Terp Takes"
+        seconds={seconds}
+        board={board}
+        players={arcade.participantCount}
+      >
+        <TerpTakes
+          takes={arcade.takes}
+          stage={arcade.stage}
+          path={path}
+          board={board}
+          joined={Boolean(arcade.participant)}
+          nextGame={arcade.nextGame}
+        />
+      </ArcadeShell>
+    );
+  }
+
+  if (arcade?.bucket && arcade.stage === "bucketBlitz") {
     return (
       <ArcadeShell
         title="Bucket Blitz"
@@ -193,20 +558,34 @@ export default function LobbyScreen({
         players={arcade.participantCount}
       >
         {board ? (
-          <BucketBoard activity={arcade.bucket} />
-        ) : arcade.participant ? (
-          <BucketCourt
+          <BucketBoard activity={arcade.bucket} clock={bucketClock} />
+        ) : arcade.participant && arcade.bucket.continuousHoop ? (
+          <ContinuousBucketCourt
             player={arcade.participant}
-            totalAttempts={arcade.bucket.totalAttempts}
+            hoop={arcade.bucket.continuousHoop}
             deadline={
-              arcade.stage === "bucketBlitz" && arcade.stageEndsAt && latest
+              latest && arcade.stageEndsAt
                 ? latest.receivedAt +
                   Date.parse(arcade.stageEndsAt) -
                   Date.parse(arcade.serverNow)
                 : 0
             }
+            clock={bucketClock}
+            submit={submitShot}
+          />
+        ) : arcade.participant ? (
+          <BucketCourt
+            player={arcade.participant}
+            totalAttempts={arcade.bucket.totalAttempts}
+            slot={arcade.bucket.slot}
+            deadline={
+              arcade.stage === "bucketBlitz" && arcade.stageEndsAt && latest
+                ? latest.receivedAt +
+                  Date.parse(arcade.bucket.slot?.endsAt ?? arcade.stageEndsAt) -
+                  Date.parse(arcade.serverNow)
+                : 0
+            }
             expired={arcade.stage !== "bucketBlitz" || seconds === 0}
-            onFlightChange={setBucketFlight}
             shoot={shoot}
           />
         ) : (
@@ -230,46 +609,58 @@ export default function LobbyScreen({
         players={arcade.participantCount}
       >
         <section className="arcade-transition">
-          <span className="transition-kicker">
-            ROUND 1 COMPLETE · BUCKET BLITZ
+          <span className="arcade-transition-ball" aria-hidden="true">
+            ◆
           </span>
-          {arcade.participant && (
+          <p className="show-kicker">BUZZER · ROUND COMPLETE</p>
+          {!board && arcade.participant && arcade.nextGame !== "terpTakes" && (
             <p className="transition-score-pill">
-              Your score:{" "}
+              Bucket Blitz:{" "}
               <strong>
                 {arcade.participant.baskets}{" "}
                 {arcade.participant.baskets === 1 ? "basket" : "baskets"}
               </strong>
             </p>
           )}
-          <h2>Clutch Time</h2>
+          <h2>
+            {arcade.nextGame === "terpTakes" ? "Terp Takes" : "Clutch Time"}
+          </h2>
+          <strong className="show-count" key={seconds}>
+            {seconds || "GO"}
+          </strong>
           <p>
-            Watch the Maryland play unfold on the hardwood, then tap the court
-            spots in exact order.
+            {arcade.nextGame === "terpTakes"
+              ? "Write your best take. Then vote for the funniest."
+              : "Watch the play. Remember the passes. Recreate the sequence."}
           </p>
-          <div
-            className="transition-steps"
-            aria-label="How to play Clutch Time"
-          >
-            <span>
-              <strong>01</strong> Watch
-            </span>
-            <span>
-              <strong>02</strong> Remember
-            </span>
-            <span>
-              <strong>03</strong> Tap in order
-            </span>
-          </div>
+          {event && (
+            <p className="sponsor-strip">
+              <span>PLAYING FOR</span>
+              <strong>{event.reward}</strong>
+            </p>
+          )}
         </section>
       </ArcadeShell>
     );
   }
 
+  if (arcade?.stage === "clutchTime" && !arcade.clutch) {
+    return (
+      <ArcadeShell
+        title="Clutch Time"
+        seconds={seconds}
+        board={board}
+        players={arcade.participantCount}
+      >
+        <section className="arcade-transition" role="status">
+          <p>
+            The scheduled play is unavailable. Stay here for the championship.
+          </p>
+        </section>
+      </ArcadeShell>
+    );
+  }
   if (arcade?.stage === "clutchTime" && arcade.clutch) {
-    const now =
-      Date.parse(arcade.serverNow) +
-      Math.max(0, tick - (latest?.receivedAt ?? tick));
     return (
       <ArcadeShell
         title="Clutch Time"
@@ -279,8 +670,13 @@ export default function LobbyScreen({
       >
         <ClutchCourt
           key={arcade.clutch.ordinal}
+          draftKey={
+            board
+              ? undefined
+              : `terprally.memory.${code}.${arcade.clutch.ordinal}`
+          }
           play={arcade.clutch}
-          now={now}
+          now={latest ? latest.clockOffset + tick : serverTime}
           board={board}
           submit={arcade.participant && !board ? submitPlay : undefined}
         />
@@ -294,10 +690,33 @@ export default function LobbyScreen({
   }
 
   return (
-    <main className={board ? "shell board" : "shell"}>
+    <main
+      className={
+        board
+          ? `shell board${stage === "lobby" ? " stadium-lobby" : ""}`
+          : "shell rally-lobby"
+      }
+    >
       <Brand />
+      {board && stage === "lobby" && (
+        <button
+          className="board-fullscreen"
+          type="button"
+          onClick={() => {
+            void document.documentElement.requestFullscreen?.().catch(() => {});
+          }}
+        >
+          Enter fullscreen
+        </button>
+      )}
       <section
-        className={stage === "bucketBlitz" ? "matchup matchup-live" : "matchup"}
+        className={
+          stage === "bucketBlitz"
+            ? "matchup matchup-live"
+            : board
+              ? "matchup"
+              : "matchup player-matchup"
+        }
       >
         <div className="match-meta">
           <span className="eyebrow">MARYLAND BASKETBALL</span>
@@ -360,7 +779,7 @@ export default function LobbyScreen({
         {state && stage === "lobby" && (
           <>
             <p className="join-code-banner">
-              <span>JOIN CODE</span>
+              <span>Join code</span>
               <strong>{state.session.code}</strong>
             </p>
             {board && joinUrl && (
@@ -397,11 +816,25 @@ export default function LobbyScreen({
                   }}
                 >
                   <p className="rules">
-                    {arcade?.clutchTotalPositions
-                      ? "Make as many baskets as you can before time runs out, then play Clutch Time."
-                      : "Each player gets the same shots. Made baskets determine the round result."}
-                    {" This demo does not award a prize."}
+                    {arcade?.championshipDemo
+                      ? arcade.fullRally
+                        ? "Play the objective games and take part in Terp Takes when voting counts to qualify."
+                        : "Submit in both games to qualify for the example reward."
+                      : "Practice results show your baskets and remembered passes."}
                   </p>
+                  {arcade?.championshipDemo && (
+                    <details className="demo-rules">
+                      <summary>How to win</summary>
+                      <p>
+                        {arcade.fullRally
+                          ? `Bucket Blitz counts for ${arcade.championshipWeights?.basketball ?? 40}%, Clutch Time for ${arcade.championshipWeights?.memory ?? 30}%, and Terp Takes for ${arcade.championshipWeights?.creativity ?? 30}%. Submit a shot, a memory play, a take, and a vote if assigned. If voting coverage is too low, the objective weights are scaled to 100% for everyone.`
+                          : "Basketball and memory are weighted four to three. Play both to qualify."}
+                        {
+                          " Ties go to combined objective performance, more baskets, more perfect plays, then better made-shot precision. A secure draw resolves any remaining tie."
+                        }
+                      </p>
+                    </details>
+                  )}
                   <label htmlFor="name">Display name</label>
                   <div className="join-fields">
                     <input
@@ -424,68 +857,43 @@ export default function LobbyScreen({
             {arcade.results.length === 0 ? (
               <p>No participants joined.</p>
             ) : (
-              <>
-                <div className="podium" aria-label="Top three podium">
-                  {arcade.results.slice(0, 3).map((result, index) => (
-                    <article
-                      key={index}
-                      className={`podium-card place-${index + 1}`}
-                    >
-                      <span className="podium-rank">
-                        {index === 0
-                          ? "#1 CHAMPION"
-                          : index === 1
-                            ? "#2 RUNNER-UP"
-                            : "#3 PODIUM"}
-                      </span>
-                      <strong className="podium-name">
-                        {result.displayName}
-                        {result.yours ? " (you)" : ""}
-                      </strong>
-                      <span className="podium-stat">
-                        {result.baskets}
-                        {arcade.bucket?.totalAttempts != null &&
-                          `/${arcade.bucket.totalAttempts}`}{" "}
-                        {result.baskets === 1 &&
-                        arcade.bucket?.totalAttempts == null
-                          ? "basket"
-                          : "baskets"}
-                        {result.clutch &&
-                          ` · ${result.clutch.correctPositions}/${arcade.clutchTotalPositions} remembered`}
-                      </span>
-                    </article>
-                  ))}
-                </div>
-                <ul className="results bucket-results">
-                  {arcade.results.map((result, index) => (
-                    <li
-                      key={index}
-                      className={result.yours ? "result-yours" : undefined}
-                    >
-                      <span className="rank-num">#{index + 1}</span>
-                      <strong>
-                        {result.displayName}
-                        {result.yours ? " (you)" : ""}
-                      </strong>
-                      <span>
-                        {result.baskets}
-                        {arcade.bucket?.totalAttempts != null &&
-                          `/${arcade.bucket.totalAttempts}`}{" "}
-                        {result.baskets === 1 &&
-                        arcade.bucket?.totalAttempts == null
-                          ? "basket"
-                          : "baskets"}
-                        {result.clutch && (
-                          <span className="result-clutch">
-                            {result.clutch.correctPositions}/
-                            {arcade.clutchTotalPositions} remembered
-                          </span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
+              <ul className="results bucket-results">
+                {arcade.results.map((result, index) => (
+                  <li key={index}>
+                    <strong>
+                      {result.rank && `#${result.rank} · `}
+                      {result.displayName}
+                      {result.yours ? " (you)" : ""}
+                    </strong>
+                    <span>
+                      {result.baskets}
+                      {arcade.bucket?.totalAttempts != null &&
+                        `/${arcade.bucket.totalAttempts}`}{" "}
+                      {result.baskets === 1 &&
+                      arcade.bucket?.totalAttempts == null
+                        ? "basket"
+                        : "baskets"}
+                      {result.performance !== undefined && (
+                        <strong className="result-clutch">
+                          {(result.performance * 100).toFixed(1)}% overall
+                        </strong>
+                      )}
+                      {result.creativePerformance !== undefined && (
+                        <span className="result-clutch">
+                          {(result.creativePerformance * 100).toFixed(1)}%
+                          creative
+                        </span>
+                      )}
+                      {result.clutch && (
+                        <span className="result-clutch">
+                          {result.clutch.correctPositions}/
+                          {arcade.clutchTotalPositions} remembered
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             )}
           </>
         )}

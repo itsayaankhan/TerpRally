@@ -1,6 +1,6 @@
 # TerpRally
 
-TerpRally is a multiplayer halftime game show for Maryland sporting events. Stage 2 runs Bucket Blitz and Clutch Time with automatic progression and persistent two-game results.
+TerpRally is a multiplayer halftime game show for Maryland sporting events. Quick Rally runs Bucket Blitz and Clutch Time. Full Halftime Rally adds Terp Takes submissions and anonymous crowd voting. Both award a private example reward to the eligible champion.
 
 ## Local setup
 
@@ -20,12 +20,14 @@ Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, and
 
 ## Run the demo
 
-1. Open [presenter controls](http://localhost:3000/presenter), unlock them with the operator token, select a timing profile, and create an event.
-2. Open the presentation board in its own tab. In three separate browser profiles or devices, open the player link or scan the QR, then join with distinct names. Confirm the board shows three joined.
-3. Select **Start halftime** once. Swipe upward from the ball toward the rim. A short, straight swipe works for the opening basket. Accelerated mode gives players 30 seconds to make as many baskets as they can.
-4. After the five-second transition, watch the highlighted spots. Tap them in order and select **Lock play**. Accelerated mode presents plays of three and four passes.
-5. Watch the board update as shots and plays are accepted. Refresh during a game or transition to confirm the current phase and accepted attempts are restored.
-6. Let both rounds finish and compare results. Create a new event and check that the previous board still shows its original results.
+1. Open [presenter controls](http://localhost:3000/presenter), unlock them, select **Quick Rally** or **Full Halftime Rally**, and create an event.
+2. Open the presentation board in its own tab. Scan its QR or follow the join link in separate browser profiles. Confirm the real participant count.
+3. Press **Start halftime** once. Swipe upward from the ball and lead the moving rim. A new ball is ready immediately after each release. Shoot until the buzzer (25 seconds in Quick Rally or 60 seconds in Full Halftime Rally).
+4. When Clutch Time starts, watch each pass and tap the spots in order. The play submits automatically on the final tap. Quick Rally has five- and seven-pass plays. Full Halftime Rally adds a nine-pass play, then opens moderated Terp Takes and anonymous voting.
+5. Compare the board’s winner with the presenter record. Only the winner’s player browser can view the private example reward reference.
+6. Create another event to play again. Use **Cancel session** if the active event needs to end early.
+
+See the [demonstration runbook](docs/DEMO.md) for public deployment and the backup plan.
 
 For phones on the same Wi-Fi, run `npm run dev -- --hostname 0.0.0.0` and open `http://<host-LAN-IP>:3000/presenter` on the presenter computer. On macOS, `ipconfig getifaddr en0` usually returns the Wi-Fi address. Use that same reachable origin for the presenter and board so their links and QR point to the LAN address. Networks with client isolation require another shared network or a hosted deployment.
 

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CreatedSession, SessionState } from "@/competition/contracts";
 import { demonstration } from "@/competition/defaults";
 import { Brand } from "../brand";
-import { post, requestData } from "../session-client";
+import { post, requestData, RequestError } from "../session-client";
 
 const headers = { "X-TerpRally-Presenter": "1" };
 const activeKey = "terprally.activeSession";
@@ -24,6 +24,7 @@ export default function Presenter() {
   const [state, setState] = useState<SessionState>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [restoreError, setRestoreError] = useState("");
   const [copied, setCopied] = useState(false);
   const invite = useRef<HTMLInputElement>(null);
 
@@ -46,24 +47,34 @@ export default function Presenter() {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
+      let finished = false;
       try {
         const next = await requestData<SessionState>(
-          `/api/sessions/${code}?view=board`,
-          { signal: controller.signal },
+          `/api/sessions/${code}?view=operator`,
+          { headers, signal: controller.signal },
         );
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
+          setRestoreError("");
           setState((current) =>
             current?.session.code === code && current.serverNow > next.serverNow
               ? current
               : next,
           );
-      } catch {
-        if (!controller.signal.aborted)
-          setError(
-            "Could not restore the active session. Try opening its board.",
+        }
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          finished =
+            cause instanceof RequestError && [404, 410].includes(cause.status);
+          if (finished) setState(undefined);
+          setRestoreError(
+            finished
+              ? "The previous session has ended or is unavailable. Create an event to start a new rally."
+              : "The session check was interrupted. Retrying…",
           );
+        }
       } finally {
-        if (!controller.signal.aborted) timer = setTimeout(refresh, 1000);
+        if (!controller.signal.aborted && !finished)
+          timer = setTimeout(refresh, 1000);
       }
     }
     void refresh();
@@ -98,10 +109,15 @@ export default function Presenter() {
       : "";
 
   return (
-    <main className="shell">
+    <main className="shell presenter-shell">
       <Brand />
       <section className="lobby">
         <h2>Presenter controls</h2>
+        {authorized && (
+          <p className="presenter-instructions">
+            Set up the event here and open its stadium board for the audience.
+          </p>
+        )}
         {!authorized ? (
           <form
             key="presenter-login"
@@ -148,6 +164,7 @@ export default function Presenter() {
                   localStorage.setItem(activeKey, created.code);
                 } catch {}
                 setCopied(false);
+                setRestoreError("");
                 setCode(created.code);
               });
             }}
@@ -199,8 +216,15 @@ export default function Presenter() {
             <label>
               Timing profile
               <select name="mode" defaultValue={demonstration.mode}>
-                <option value="accelerated">Accelerated · 1:09 play</option>
-                <option value="standard">Standard · 2:05 play</option>
+                <option value="accelerated">
+                  Quick Rally · two games · about 1 min
+                </option>
+                <option value="showcase">
+                  Showcase Rally · three games · 1 min 46 sec
+                </option>
+                <option value="standard">
+                  Full Halftime Rally · three games · about 4 min
+                </option>
               </select>
             </label>
             <div className="join-fields">
@@ -208,9 +232,9 @@ export default function Presenter() {
             </div>
           </form>
         )}
-        {error && (
+        {(error || restoreError) && (
           <p role="alert" className="notice">
-            {error}
+            {error || restoreError}
           </p>
         )}
       </section>
@@ -218,9 +242,20 @@ export default function Presenter() {
         <section className="lobby">
           <div className="lobby-heading">
             <h2>Session {code}</h2>
-            {active && (
-              <span className="count">{active.participantCount} joined</span>
-            )}
+            <div className="presenter-badges">
+              {active && (
+                <span className={`status-pill status-${active.session.status}`}>
+                  {active.session.status === "completed"
+                    ? "FINAL"
+                    : active.session.status === "live"
+                      ? "LIVE"
+                      : "LOBBY"}
+                </span>
+              )}
+              {active && (
+                <span className="count">{active.participantCount} joined</span>
+              )}
+            </div>
           </div>
           <p>
             <Link href={joinPath}>Player lobby</Link> ·{" "}
@@ -237,6 +272,8 @@ export default function Presenter() {
               onFocus={(event) => event.target.select()}
             />
             <button
+              type="button"
+              className="btn-secondary"
               onClick={async () => {
                 try {
                   if (navigator.clipboard)
@@ -277,8 +314,67 @@ export default function Presenter() {
               taken
             </p>
           )}
-          {active?.stage === "transition" && (
-            <p className="notice">Clutch Time starts next.</p>
+          {active?.format === "arcade" && active.stage !== "results" && (
+            <div className="join-fields">
+              <button
+                type="button"
+                className="btn-danger"
+                disabled={pending}
+                onClick={() => {
+                  if (!window.confirm("End this session for every player?"))
+                    return;
+                  void operate(async () => {
+                    await requestData(`/api/sessions/${code}`, {
+                      method: "DELETE",
+                      headers,
+                    });
+                    localStorage.removeItem(activeKey);
+                    setState(undefined);
+                    setCode("");
+                  });
+                }}
+              >
+                Cancel session
+              </button>
+            </div>
+          )}
+          {active?.format === "arcade" && active.takes?.moderation && (
+            <details className="notice" open>
+              <summary>
+                Terp Takes moderation · {active.takes.moderation.rejected}{" "}
+                rejected
+              </summary>
+              <ul className="results takes-moderation">
+                {active.takes.moderation.entries.map((entry) => (
+                  <li key={entry.id}>
+                    <span>{entry.text}</span>
+                    <button
+                      type="button"
+                      className="takes-control"
+                      disabled={
+                        pending || entry.hidden || active.stage === "takesOutro"
+                      }
+                      onClick={() =>
+                        void operate(async () => {
+                          await requestData(
+                            `/api/sessions/${code}/hide`,
+                            operatorPost({ id: entry.id }),
+                          );
+                        })
+                      }
+                    >
+                      {entry.hidden ? "Hidden" : "Hide take"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {active?.format === "arcade" && active.stage === "transition" && (
+            <p className="notice">
+              {active.nextGame === "terpTakes" ? "Terp Takes" : "Clutch Time"}{" "}
+              starts next.
+            </p>
           )}
           {active?.stage === "clutchTime" && (
             <p className="notice">
@@ -291,11 +387,80 @@ export default function Presenter() {
               Halftime scheduled.
             </p>
           )}
+          {active?.format === "arcade" && active.championship?.winner && (
+            <section className="notice">
+              <strong>Winner · {active.championship.winner}</strong>
+              <p>{active.session.event.reward}</p>
+              <code>{active.championship.rewardReference}</code>
+              <div className="join-fields">
+                <button
+                  type="button"
+                  disabled={
+                    pending || Boolean(active.championship.distributedAt)
+                  }
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Mark this reward distributed after verifying the winning browser?",
+                      )
+                    ) {
+                      void operate(async () => {
+                        await requestData(
+                          `/api/sessions/${code}/distribute`,
+                          operatorPost({}),
+                        );
+                      });
+                    }
+                  }}
+                >
+                  {active.championship.distributedAt
+                    ? "Distributed"
+                    : "Mark distributed"}
+                </button>
+              </div>
+            </section>
+          )}
           {active?.format === "arcade" && active.results && (
             <div className="notice">
+              <div
+                className="sponsor-recap"
+                aria-label="Rally engagement recap"
+              >
+                <p className="show-kicker">RALLY ENGAGEMENT RECAP</p>
+                <div className="sponsor-metrics">
+                  <div>
+                    <strong>{active.participantCount}</strong>
+                    <span>Terps joined</span>
+                  </div>
+                  <div>
+                    <strong>{active.bucket?.completedAttempts ?? 0}</strong>
+                    <span>Shots taken</span>
+                  </div>
+                  <div>
+                    <strong>
+                      {active.participantCount > 0
+                        ? `${Math.round((active.results.filter((r) => r.completedAttempts > 0 || (r.clutch?.attemptedSequences ?? 0) > 0).length / active.participantCount) * 100)}%`
+                        : "0%"}
+                    </strong>
+                    <span>Active completion</span>
+                  </div>
+                  <div>
+                    <strong>
+                      {active.championship?.distributedAt
+                        ? "Claimed"
+                        : active.championship?.winner
+                          ? "Ready"
+                          : "—"}
+                    </strong>
+                    <span>Reward status</span>
+                  </div>
+                </div>
+              </div>
               <h3>
                 {active.clutchTotalPositions
-                  ? "Two-game results"
+                  ? active.fullRally
+                    ? "Three-game results"
+                    : "Two-game results"
                   : "Bucket Blitz results"}
               </h3>
               {active.results.length === 0 ? (

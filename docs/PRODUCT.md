@@ -12,27 +12,35 @@ The hackathon demo uses actual players, gameplay, and results with a fictional e
 
 ## Games
 
-| Game         | Gameplay                                                                                                                                                                                  | Normalized weight |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Bucket Blitz | Swipe or drag and release to shoot. Make as many baskets as possible in 60 seconds standard or 30 seconds accelerated. Hoop settings cycle in the same order for each player.             | 40%               |
-| Terp Takes   | Submit a short answer to a Maryland-themed prompt and anonymously compare assigned pairs. Balance exposure, prevent self-votes and duplicate votes, and require adequate voting coverage. | 30%               |
-| Clutch Time  | Remember and reproduce increasingly difficult sequences of court positions. The server generates and validates sequences.                                                                 | 30%               |
+| Game         | Gameplay                                                                                                                                                                                  | New Full and Showcase weight |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| Bucket Blitz | Swipe or drag to lead the moving hoop. Each release immediately leaves another ball ready.                                                                                                | 45%                          |
+| Terp Takes   | Submit a short answer to a Maryland-themed prompt and anonymously compare assigned pairs. Balance exposure, prevent self-votes and duplicate votes, and require adequate voting coverage. | 45%                          |
+| Clutch Time  | Remember and reproduce increasingly difficult sequences of court positions. The final tap submits automatically. Banked partial plays receive prefix credit.                              | 10%                          |
 
-Bucket Blitz results rank by successful shots accepted before the deadline. A valid shot can score even if its animation finishes after the buzzer. Misses contribute zero. Championship normalization for the timed basket count will be defined in Stage 3. Record integer precision for successful shots separately for future tiebreaking. One legitimate attempt counts toward participation even if it misses. Stage 2 displays separate development results for Bucket Blitz and Clutch Time without assigning a reward.
+The server stores made shots and integer precision from 0 to 1000. Precision is used only as the final merit tiebreaker.
 
-## Current session flow
+## Competition formats
 
-An operator starts once. The five-second opening countdown leads to Bucket Blitz, a five-second introduction, then Clutch Time and two-game results. Accelerated play lasts 69 seconds from the first round to results. Standard play lasts 125 seconds.
+- **Quick Rally** uses a five-second opening, 25 seconds of continuous Bucket Blitz, a four-second transition, two 13-second Clutch Time plays (five and seven passes), and a four-second reveal. The intended walkthrough is 64 seconds from Start, excluding manually managed registration.
+- **Full Halftime Rally** opens for five seconds, then schedules 60 seconds of Bucket Blitz, a three-second transition, three 16-second Clutch Time plays (five, seven and nine passes), a two-second transition, a five-second Terp Takes introduction, 45 seconds to write, 55 seconds to vote, a three-second close, and a four-second reveal. The intended walkthrough is 230 seconds from Start.
+- **Showcase Rally** runs for 106 seconds from Start: five seconds of countdown, 23 seconds of Bucket Blitz, a two-second transition, one 15-second eight-pass Clutch Time play, a two-second transition, a three-second Terp Takes introduction, 25 seconds to write, 25 seconds to vote, a two-second close, and a four-second reveal. Each participant receives up to three anonymous comparisons, with the same coverage requirement and objective fallback.
 
-Bucket Blitz maps swipe direction and distance into a shared deterministic court model. Each session freezes the ordered hoop settings. Clutch Time uses plays of three and four spots in accelerated mode, and four, five, and six spots in standard mode. Memory performance M is total correct prefix positions divided by all configured positions. Unsubmitted plays contribute zero. Only joined players receive the active sequence during the watch window. Browser automation can still inspect or reproduce authorized input.
+All formats use one server-owned timeline and retain their configuration for the life of the session.
 
 ## Championship and reward
 
-With normalized creative performance C and memory performance M, overall performance is `P = 0.40B + 0.30C + 0.30M`. If creative voting is globally unavailable or completed coverage is insufficient, use `P = (0.40B + 0.30M) / 0.70`.
+For continuous Bucket Blitz, B is the player's made baskets divided by the highest basket count among championship-eligible players in that rally. If nobody eligible scores, B is zero. M is correct prefix passes divided by the configured passes. C is `(wins + 2) / (completed comparisons + 4)` for an eligible response.
 
-Eligibility requires a legitimate shot, an eligible creative response and at least one assigned vote when voting is available, and a submitted memory sequence. Waive requirements for globally unavailable games. Incorrect or unsuccessful attempts qualify as participation. Everyone can finish.
+New Full Halftime and Showcase Rallies freeze `P = 0.45B + 0.10M + 0.45C` at creation. If voting coverage is insufficient, everyone uses `(0.45B + 0.10M) / 0.55`. Quick Rally continues to use `(0.40B + 0.30M) / 0.70`. Earlier three-game plans retain `0.40B + 0.30M + 0.30C` and their original objective fallback. Eligibility applies to all games that count for the session, and missing individual games do not change the weights.
 
-Rank by normalized overall performance, combined weighted objective performance, basketball success rate, completely correct memory sequences, and valid basketball precision. Use consistent fixed-precision comparisons, then a secure random ordering only within exact ties. Publish the rules and persist ranking and reward assignment transactionally. The default awards one material prize. Additional podium places recognize performance. Use approved eligibility and contest terms before offering real sponsored rewards.
+Eligibility requires an accepted shot and memory play. When creativity counts, submit an eligible take and vote at least once if you were assigned a valid comparison. Rank by score, combined objective performance using the session’s objective weights, made baskets, perfect plays, and average precision over made shots (zero with no makes). Secure random order applies only to any exact remaining ties. Finalization persists one example reward, visible to the winning browser and presenter. Only the presenter can record distribution. Player results show personal placement, overall score, and a game breakdown. The projector shows the champion and top three. The winning browser can open its private claim QR.
+
+## Terp Takes and moderation
+
+Eighteen local prompts supply a randomly selected, frozen prompt for each Full Halftime or Showcase Rally. Players write up to 120 characters and anonymously vote on assigned comparisons. There is no manual advance. The server normalizes text and checks it with the local Obscenity English dataset, configured phrase rules, and spam and contact filters. Rejected text remains private to the draft and can be revised. The operator can hide an accepted take until voting closes. Hiding a take invalidates every affected comparison and vote. The stadium only shows the prompt and aggregate counts.
+
+Keyword screening cannot understand every harm or context. A real stadium deployment needs human moderation policies and stronger participant identity checks.
 
 ## Roadmap
 

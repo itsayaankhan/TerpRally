@@ -4,6 +4,13 @@ export interface Hoop {
   radius: number;
   /** Omitted on preserved Stage 1 sessions. */
   depth?: number;
+  ballClearance?: true;
+  motion?: {
+    travel: number;
+    frequency: number;
+    acceleration: number;
+    flightMs: number;
+  };
 }
 
 export interface ShotInput {
@@ -12,9 +19,39 @@ export interface ShotInput {
   power: number;
 }
 
+export const courtWidth = 400;
+export const courtHeight = 490;
+export const ballRadius = 20;
+export const rimStroke = 5;
 export const ballStart = { x: 0.5, y: 0.87 };
 const gravity = 2;
 const floor = 0.94;
+
+export function movingHoopAt(
+  hoop: Hoop,
+  elapsedMs: number,
+  durationMs: number,
+): Hoop {
+  if (!hoop.motion) return hoop;
+  const t = Math.max(0, Math.min(elapsedMs, durationMs)) / 1000;
+  const duration = durationMs / 1000;
+  const { travel, frequency, acceleration } = hoop.motion;
+  const phase =
+    2 * Math.PI * (frequency * t + (acceleration * t * t) / (2 * duration));
+  const ramp = Math.min(1, t / 2);
+  return { ...hoop, x: hoop.x + travel * ramp * Math.sin(phase) };
+}
+
+export function resolveReleaseTime(
+  requested: number,
+  received: number,
+  starts: number,
+) {
+  return Math.max(
+    starts,
+    Math.min(received, Math.max(received - 200, requested)),
+  );
+}
 
 export function isShotInput(
   value: Record<string, unknown>,
@@ -53,19 +90,32 @@ export function evaluateShot(shot: ShotInput, hoop: Hoop) {
     // Horizontal drag aims across the court. Upward drag sets travel distance.
     const targetX = ballStart.x + 0.8 * shot.power * shot.directionX;
     const targetDepth = 0.05 + 1.375 * shot.power * shot.directionY;
-    const distance = Math.hypot(
-      (targetX - hoop.x) / hoop.radius,
-      (targetDepth - hoop.depth) / (hoop.radius * 1.75),
+    const centerDistance = Math.hypot(
+      targetX - hoop.x,
+      (targetDepth - hoop.depth) / 1.75,
     );
-    const made = distance <= 1 + Number.EPSILON;
+    const radius = hoop.ballClearance
+      ? (ballRadius * projectCourt(targetX, targetDepth, rimHeight).scale +
+          rimStroke / 2) /
+        courtWidth
+      : 0;
+    const distance = centerDistance / (hoop.radius - radius);
+    const made = distance <= 1 + 1e-12;
+    const rimContact =
+      !made &&
+      hoop.ballClearance === true &&
+      centerDistance <= hoop.radius + radius;
+
     return {
       model: "court" as const,
       targetX,
       targetDepth,
+      rimContact,
+      rimX: hoop.x,
       made,
       precision: made ? Math.round(1000 * Math.max(0, 1 - distance)) : 0,
       hoopTime: 1,
-      duration: made ? 1.2 : 1.31,
+      duration: made ? 1.2 : rimContact ? 1.42 : 1.31,
     };
   }
   const vx = 0.68 * shot.power * shot.directionX;
@@ -122,6 +172,15 @@ export function shotPoint(
     releaseHeight +
     (rimHeight - releaseHeight + 1.45) * time -
     1.45 * time * time;
+  if (trajectory.rimContact && time > 1) {
+    const bounce = time - 1;
+    const direction = trajectory.targetX < trajectory.rimX ? -1 : 1;
+    return projectCourt(
+      trajectory.targetX + direction * 0.23 * bounce,
+      trajectory.targetDepth - 0.35 * bounce,
+      Math.max(0, rimHeight + 0.4 * bounce - 2.8 * bounce * bounce),
+    );
+  }
   const travel = trajectory.made ? Math.min(time, 1) : time;
   return projectCourt(
     ballStart.x + (trajectory.targetX - ballStart.x) * travel,

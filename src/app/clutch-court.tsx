@@ -1,56 +1,122 @@
 "use client";
 
-import { useId, useState } from "react";
-import { positions, type PositionId } from "@/competition/clutch-time";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  positions,
+  isMemoryInput,
+  visibleClutchCue,
+  type PositionId,
+} from "@/competition/clutch-time";
 import type { ClutchState } from "@/competition/contracts";
+import { playSpotTone, playVoteLock } from "./arcade-audio";
 
 const byId = new Map(positions.map((position) => [position.id, position]));
+const indexById = new Map(
+  positions.map((position, index) => [position.id, index]),
+);
 
 export function ClutchCourt({
   play,
   now,
   board,
   submit,
+  draftKey,
 }: {
   play: ClutchState;
   now: number;
   board: boolean;
+  draftKey?: string;
   submit?: (ordinal: number, positions: PositionId[]) => Promise<boolean>;
 }) {
   const id = useId();
-  const [chosen, setChosen] = useState<PositionId[]>([]);
+  const [chosen, setChosen] = useState<PositionId[]>(() => {
+    if (!draftKey || typeof window === "undefined") return [];
+    try {
+      const saved: unknown = JSON.parse(
+        sessionStorage.getItem(draftKey) ?? "null",
+      );
+      return isMemoryInput(saved, play.length) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const input = useRef(chosen);
+  function remember(sequence: PositionId[]) {
+    input.current = sequence;
+    setChosen(sequence);
+    if (draftKey)
+      try {
+        sessionStorage.setItem(draftKey, JSON.stringify(sequence));
+      } catch {}
+  }
   const [saving, setSaving] = useState(false);
   const [accepted, setAccepted] = useState(false);
-  const elapsed = now - Date.parse(play.cueAt);
-  const cueIndex = Math.floor(elapsed / play.cueMs);
-  const flashing = elapsed >= 0 && elapsed % play.cueMs < play.cueMs * 0.77;
-  const active =
-    play.part === "watch" && flashing
-      ? play.shownSequence?.[cueIndex]
+  const inFlight = useRef(false);
+  const cue = visibleClutchCue(
+    play.part,
+    play.shownSequence,
+    now - Date.parse(play.cueAt),
+    play.cueMs,
+  );
+  const active = cue?.active;
+  const prior = cue?.prior;
+  const lastCuePlayed = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (board || !active || cue?.index === undefined) return;
+    if (lastCuePlayed.current === cue.index) return;
+    lastCuePlayed.current = cue.index;
+    const spotIdx = indexById.get(active);
+    if (spotIdx !== undefined) playSpotTone(spotIdx);
+  }, [active, board, cue?.index]);
+  const from = active
+    ? prior
+      ? byId.get(prior)
+      : { x: 50, y: 92 }
+    : chosen.length > 1
+      ? byId.get(chosen.at(-2)!)
       : undefined;
-  const prior =
-    active && cueIndex > 0 ? play.shownSequence?.[cueIndex - 1] : undefined;
-  const from = prior ? byId.get(prior) : undefined;
-  const to = active ? byId.get(active) : undefined;
+  const to = active
+    ? byId.get(active)
+    : chosen.length
+      ? byId.get(chosen.at(-1)!)
+      : undefined;
   const locked = accepted || play.locked;
   const canPlay =
     Boolean(submit) &&
     play.part === "reproduce" &&
     !locked &&
-    now < Date.parse(play.endsAt);
+    now < Date.parse(play.endsAt) - 150;
 
-  async function lock() {
-    if (!submit || !canPlay || saving || chosen.length !== play.length) return;
+  async function lock(sequence: PositionId[]) {
+    if (
+      !submit ||
+      !canPlay ||
+      inFlight.current ||
+      sequence.length === 0 ||
+      now >= Date.parse(play.endsAt) - 150
+    )
+      return;
+    inFlight.current = true;
     setSaving(true);
     try {
-      if (await submit(play.ordinal, chosen)) setAccepted(true);
+      if (await submit(play.ordinal, sequence)) {
+        setAccepted(true);
+        playVoteLock();
+        if (draftKey)
+          try {
+            sessionStorage.removeItem(draftKey);
+          } catch {}
+      }
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
 
   const caption = locked
-    ? "Play locked"
+    ? play.ordinal + 1 < play.count
+      ? `Play locked · Next play in ${Math.max(1, Math.ceil((Date.parse(play.endsAt) - now) / 1000))}s`
+      : "Play locked · Final whistle ahead"
     : play.part === "prepare"
       ? "Get ready"
       : play.part === "watch"
@@ -78,7 +144,7 @@ export function ClutchCourt({
             <span>
               {play.part === "watch"
                 ? `${play.length} passes`
-                : `${locked ? play.length : chosen.length}/${play.length} spots`}
+                : `${play.submittedCount ?? chosen.length}/${play.length} spots`}
             </span>
           )}
         </div>
@@ -143,6 +209,34 @@ export function ClutchCourt({
               strokeWidth="3.5"
               fill="none"
             />
+            <text
+              x="200"
+              y="381"
+              fill="#ffffff"
+              fillOpacity=".42"
+              textAnchor="middle"
+              fontSize="10"
+              letterSpacing="3.5"
+              fontWeight="900"
+            >
+              XFINITY PLAYBOOK
+            </text>
+            {from && to && (
+              <circle
+                className="play-flight"
+                key={active ? cue?.index : chosen.length}
+                r="8"
+                fill="#ffd520"
+                stroke="#000000"
+                strokeWidth="2"
+              >
+                <animateMotion
+                  dur="0.26s"
+                  fill="freeze"
+                  path={`M${from.x * 4} ${from.y * 4} L${to.x * 4} ${to.y * 4}`}
+                />
+              </circle>
+            )}
             {from && to && (
               <line
                 x1={from.x * 4}
@@ -175,14 +269,23 @@ export function ClutchCourt({
                 type="button"
                 key={position.id}
                 aria-label={position.label}
+                data-cue-index={active === position.id ? cue?.index : undefined}
                 disabled={!canPlay || saving || chosen.length >= play.length}
                 className={`court-spot${active === position.id ? " lit" : ""}${selection >= 0 ? " selected" : ""}`}
                 style={{ left: `${position.x}%`, top: `${position.y}%` }}
-                onClick={() =>
-                  setChosen((previous) =>
-                    [...previous, position.id].slice(0, play.length),
+                onClick={() => {
+                  if (
+                    !canPlay ||
+                    inFlight.current ||
+                    input.current.length >= play.length
                   )
-                }
+                    return;
+                  const sequence = [...input.current, position.id];
+                  const spotIdx = indexById.get(position.id);
+                  if (spotIdx !== undefined) playSpotTone(spotIdx);
+                  remember(sequence);
+                  if (sequence.length === play.length) void lock(sequence);
+                }}
               >
                 {active === position.id ? (
                   <span className="pass-ball" />
@@ -197,23 +300,52 @@ export function ClutchCourt({
         </div>
         {!board && (
           <div className="clutch-controls">
-            <p role="status">{saving ? "Saving play…" : caption}</p>
+            <span className="clutch-progress" aria-hidden="true">
+              {Array.from({ length: play.length }, (_, idx) => {
+                const filled =
+                  play.part === "watch"
+                    ? cue?.index !== undefined && idx <= cue.index
+                    : idx < (play.submittedCount ?? chosen.length);
+                return (
+                  <i key={idx} className={filled ? "filled" : undefined} />
+                );
+              })}
+            </span>
+            <p role="status">
+              {!saving && (
+                <strong className="clutch-phase">
+                  {locked
+                    ? "SAVED"
+                    : play.part === "reproduce"
+                      ? "EXECUTE"
+                      : play.part === "watch"
+                        ? "WATCH"
+                        : "GET READY"}
+                </strong>
+              )}
+              {saving ? "Saving play…" : caption}
+            </p>
             {canPlay && (
               <div>
                 <button
                   type="button"
-                  onClick={() => setChosen(chosen.slice(0, -1))}
+                  onClick={() => {
+                    remember(input.current.slice(0, -1));
+                  }}
                   disabled={saving || chosen.length === 0}
                 >
                   Undo
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void lock()}
-                  disabled={saving || chosen.length !== play.length}
-                >
-                  Lock play
-                </button>
+                {chosen.length > 0 && !saving && (
+                  <button
+                    type="button"
+                    onClick={() => void lock(input.current)}
+                  >
+                    {chosen.length === play.length
+                      ? "Retry play"
+                      : `Bank ${chosen.length} ${chosen.length === 1 ? "pass" : "passes"}`}
+                  </button>
+                )}
               </div>
             )}
           </div>

@@ -4,7 +4,7 @@ export function FlagRibbon() {
   return <div className="md-flag-bar" aria-hidden="true" />;
 }
 
-export function Brand({ compact = false }: { compact?: boolean }) {
+export function Brand() {
   return (
     <header className="site-header">
       <FlagRibbon />
@@ -28,16 +28,12 @@ export function Brand({ compact = false }: { compact?: boolean }) {
             <span className="brand-title">
               TERP<span className="gold">RALLY</span>
             </span>
-            {!compact && (
-              <span className="brand-sub">MARYLAND HALFTIME SHOW</span>
-            )}
+            <span className="brand-sub">MARYLAND HALFTIME SHOW</span>
           </span>
         </Link>
-        {!compact && (
-          <span className="terps-tag" aria-hidden="true">
-            FEAR THE TURTLE
-          </span>
-        )}
+        <span className="terps-tag" aria-hidden="true">
+          FEAR THE TURTLE
+        </span>
       </div>
     </header>
   );

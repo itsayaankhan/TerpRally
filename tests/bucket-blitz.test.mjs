@@ -2,11 +2,22 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   ballAt,
+  ballRadius,
+  courtWidth,
+  projectCourt,
+  rimHeight,
+  rimStroke,
+  shotPoint,
   evaluateShot,
   gestureShot,
   isShotInput,
 } from "../src/competition/bucket-blitz.ts";
-import { bucketHoop, bucketRound } from "../src/competition/game-plan.ts";
+import {
+  bucketHoop,
+  bucketRound,
+  demoBucketRound,
+  shotSlot,
+} from "../src/competition/game-plan.ts";
 import { gamePhase } from "../src/competition/timeline.ts";
 
 const round = bucketRound("accelerated");
@@ -104,4 +115,76 @@ test("new geometry distinguishes short, long, left and right misses", () => {
   }
   assert.equal(play(0, 0.27).model, "court");
   assert.deepEqual(play(0, 0.27), play(0, 0.27));
+});
+
+test("the demo gives every participant five independent half-open shot windows", () => {
+  const demo = demoBucketRound();
+  const start = 10000;
+  assert.equal(shotSlot(demo, start, start - 1), null);
+  for (let ordinal = 0; ordinal < 5; ordinal++) {
+    const opening = start + ordinal * 5000;
+    assert.equal(shotSlot(demo, start, opening).ordinal, ordinal);
+    assert.equal(shotSlot(demo, start, opening + 4999).ordinal, ordinal);
+    assert.equal(
+      shotSlot(demo, start, opening).endsAt,
+      new Date(opening + 5000).toISOString(),
+    );
+  }
+  assert.equal(shotSlot(demo, start, start + 25000), null);
+  assert.equal(bucketHoop(demo, 5), undefined);
+});
+
+test("new sessions account for ball clearance at the descending rim crossing", () => {
+  const rim = demoBucketRound().attempts[4];
+  const y = (rim.depth - 0.05) / (2 * 1.375);
+  const shoot = (x, depth = y) =>
+    evaluateShot(gestureShot((x - 0.5) / 1.6, depth), rim);
+  const center = shoot(rim.x);
+  assert.equal(center.made, true);
+  assert.equal(center.precision, 1000);
+  const crossing = shotPoint(center, 1);
+  const rimCenter = projectCourt(rim.x, rim.depth, rimHeight);
+  assert.ok(Math.abs(crossing.y - rimCenter.y) < 1e-12);
+  assert.ok(shotPoint(center, 0.99).y < crossing.y);
+  assert.ok(shotPoint(center, 1.01).y > crossing.y);
+
+  const clearance =
+    rim.radius - (ballRadius * crossing.scale + rimStroke / 2) / courtWidth;
+  assert.equal(shoot(rim.x + clearance).made, true);
+  const collision = shoot(rim.x + clearance + 0.003);
+  assert.equal(collision.made, false);
+  assert.equal(collision.rimContact, true);
+  assert.ok(shotPoint(collision, 1.1).x > shotPoint(collision, 1).x);
+  assert.equal(shoot(rim.x - clearance - 0.003).made, false);
+  assert.equal(shoot(rim.x, y - 0.16).made, false);
+  assert.equal(shoot(rim.x, y + 0.13).made, false);
+});
+
+test("moving rim collides at the descending crossing and clamps latency correction", async () => {
+  const { movingHoopAt, resolveReleaseTime } =
+    await import("../src/competition/bucket-blitz.ts");
+  const { rallyPlan } = await import("../src/competition/game-plan.ts");
+  const rim = rallyPlan("accelerated", () => 0, "Prompt")[0].attempts[0];
+  const duration = 25_000;
+  const release = 14_000;
+  const atRelease = movingHoopAt(rim, release, duration);
+  const crossing = movingHoopAt(rim, release + rim.motion.flightMs, duration);
+  const dx = (crossing.x - 0.5) / 0.8;
+  const dy = (crossing.depth - 0.05) / 1.375;
+  const power = Math.hypot(dx, dy);
+  const shot = { directionX: dx / power, directionY: dy / power, power };
+  assert.equal(evaluateShot(shot, crossing).made, true);
+  assert.equal(evaluateShot(shot, crossing).precision, 1000);
+  assert.equal(evaluateShot(shot, atRelease).made, false);
+  assert.equal(resolveReleaseTime(1800, 2000, 1000), 1800);
+  assert.equal(resolveReleaseTime(1000, 2000, 1000), 1800);
+  assert.equal(resolveReleaseTime(2500, 2000, 1000), 2000);
+  assert.equal(resolveReleaseTime(1000, 1050, 1025), 1025);
+  const range = Array.from(
+    { length: 250 },
+    (_, i) => movingHoopAt(rim, i * 100, duration).x,
+  );
+  assert.ok(Math.min(...range) < 0.36);
+  assert.ok(Math.max(...range) > 0.64);
+  assert.ok(range.every((x) => x >= 0.355 && x <= 0.645));
 });
