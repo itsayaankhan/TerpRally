@@ -12,6 +12,7 @@ import type {
 } from "@/competition/contracts";
 import type { PositionId } from "@/competition/clutch-time";
 import { ClutchCourt } from "./clutch-court";
+import { ChampionshipScorecard } from "./championship-scorecard";
 import { ArcadeShell } from "./arcade-shell";
 import {
   BucketBoard,
@@ -449,7 +450,9 @@ export default function LobbyScreen({
         <section className="champion-reveal">
           <p className="show-kicker">TERPRALLY · HALFTIME FINAL</p>
           <h3>{arcade.championship.winner ?? "No eligible winner"}</h3>
-          {arcade.championship.winner && <p>{arcade.session.event.reward}</p>}
+          {arcade.championship.winner && (
+            <p>Example reward · {arcade.session.event.reward}</p>
+          )}
         </section>
         <ol className="results podium-results" aria-label="Podium">
           {arcade.results
@@ -462,6 +465,44 @@ export default function LobbyScreen({
               </li>
             ))}
         </ol>
+      </ArcadeShell>
+    );
+  }
+
+  if (!board && arcade?.championship && arcade.results) {
+    const personal = arcade.results.find((row) => row.yours);
+    const { winner, rewardReference, creativeScored } = arcade.championship;
+
+    return (
+      <ArcadeShell
+        title="Championship results"
+        seconds={null}
+        board={false}
+        players={arcade.participantCount}
+      >
+        <section className="champion-reveal">
+          <h3>
+            {rewardReference
+              ? "You’re the champion!"
+              : winner
+                ? `${winner} wins`
+                : "No eligible winner"}
+          </h3>
+        </section>
+        {personal && <ChampionshipScorecard rally={arcade} player={personal} />}
+        {arcade.fullRally && !creativeScored && (
+          <p className="rules">
+            Voting coverage was too low. Bucket Blitz and Clutch Time determined
+            placement.
+          </p>
+        )}
+        {rewardReference && (
+          <p className="notice">
+            <Link href={`/play/${code}/reward`}>
+              Open your private reward and claim QR
+            </Link>
+          </p>
+        )}
       </ArcadeShell>
     );
   }
@@ -786,7 +827,7 @@ export default function LobbyScreen({
                       <summary>How to win</summary>
                       <p>
                         {arcade.fullRally
-                          ? "Basketball, creativity and memory count for 40%, 30% and 30%. Submit a take and an assigned vote when available. If crowd coverage is too low, only the objective games count."
+                          ? `Bucket Blitz counts for ${arcade.championshipWeights?.basketball ?? 40}%, Clutch Time for ${arcade.championshipWeights?.memory ?? 30}%, and Terp Takes for ${arcade.championshipWeights?.creativity ?? 30}%. Submit a shot, a memory play, a take, and a vote if assigned. If voting coverage is too low, the objective weights are scaled to 100% for everyone.`
                           : "Basketball and memory are weighted four to three. Play both to qualify."}
                         {
                           " Ties go to combined objective performance, more baskets, more perfect plays, then better made-shot precision. A secure draw resolves any remaining tie."
@@ -812,52 +853,7 @@ export default function LobbyScreen({
         )}
         {arcade?.stage === "results" && arcade.results && (
           <>
-            {arcade.fullRally && (
-              <p className="rules">
-                {arcade.championship?.creativeScored
-                  ? "Terp Takes counted toward this championship."
-                  : "Terp Takes vote coverage was too low. The objective games determined placement."}
-              </p>
-            )}
-            {arcade.participant && arcade.championship && (
-              <p className="count">
-                {(() => {
-                  const rank = arcade.results.find((row) => row.yours)?.rank;
-                  return rank
-                    ? `Your placement · #${rank}`
-                    : "You did not qualify for a prize this rally.";
-                })()}
-              </p>
-            )}
-            {arcade.championship ? (
-              <section className="champion-reveal">
-                <p className="show-kicker">TERPRALLY CHAMPIONSHIP</p>
-                <h3>{arcade.championship.winner ?? "No eligible winner"}</h3>
-                {arcade.championship.winner && (
-                  <p>{arcade.session.event.reward}</p>
-                )}
-                {arcade.championship.rewardReference && (
-                  <p>
-                    <strong>Your private reward reference</strong>
-                    <br />
-                    <code>{arcade.championship.rewardReference}</code>
-                    <span className="result-clutch">
-                      <Link href={`/play/${code}/reward`}>
-                        Open reward screen
-                      </Link>
-                    </span>
-                    <span className="result-clutch">
-                      Show this screen to the presenter to collect your example
-                      reward.
-                    </span>
-                  </p>
-                )}
-              </section>
-            ) : (
-              <p className="rules">
-                Development results. No prize was assigned.
-              </p>
-            )}
+            <p className="rules">Development results. No prize was assigned.</p>
             {arcade.results.length === 0 ? (
               <p>No participants joined.</p>
             ) : (

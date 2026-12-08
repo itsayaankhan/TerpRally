@@ -5,6 +5,8 @@ import { movingHoopAt } from "../src/competition/bucket-blitz.ts";
 import { positions } from "../src/competition/clutch-time.ts";
 
 const base = process.env.TERPRALLY_TEST_URL ?? "http://localhost:3000";
+const showcase = process.env.TERPRALLY_SHOWCASE === "1";
+const lengths = showcase ? [8] : [5, 7, 9];
 const operator = process.env.DEMO_OPERATOR_TOKEN;
 assert.ok(operator, "Set DEMO_OPERATOR_TOKEN.");
 
@@ -42,7 +44,7 @@ async function run(count) {
   const created = (
     await call("/api/sessions", {
       auth: true,
-      body: { mode: "standard" },
+      body: { mode: showcase ? "showcase" : "standard" },
       status: 201,
     })
   ).value;
@@ -70,14 +72,14 @@ async function run(count) {
   );
   assert.equal(new Set(players).size, count);
   assert.equal((await get()).participantCount, count);
+  const startRequestAt = performance.now();
   const opened = (await call(root + "/start", { auth: true, body: {} })).value;
   const opening = Date.parse(opened.stageEndsAt);
-  const started = Date.parse(opened.serverNow);
   await wait(Math.max(0, opening - Date.now() + 250));
   const bucket = await get();
   const hoop = bucket.bucket.continuousHoop;
   await act("take", players[0], { text: "A turtle in a hat" }, 409);
-  const bursts = 12;
+  const bursts = showcase ? 5 : 12;
   for (let burst = 0; burst < bursts; burst++) {
     await wait(Math.max(0, opening + 450 + 4400 * burst - Date.now()));
     await Promise.all(
@@ -110,7 +112,7 @@ async function run(count) {
     );
   }
   assert.equal((await get()).bucket.completedAttempts, bursts * 2 * count);
-  for (const [ordinal, length] of [5, 7, 9].entries()) {
+  for (const [ordinal, length] of lengths.entries()) {
     const watch = await query(
       (state) =>
         state.clutch?.part === "watch" && state.clutch.ordinal === ordinal,
@@ -183,7 +185,7 @@ async function run(count) {
     ? 0
     : count === 3
       ? 1
-      : count === 4
+      : count === 4 || showcase
         ? 3
         : 5;
   assert.equal(assigned[0].takes.assigned, count * perVoter);
@@ -192,6 +194,7 @@ async function run(count) {
     players.map(async (cookie, index) => {
       let snapshot = assigned[index];
       const seen = new Set();
+      const pairs = new Set();
       for (let match = 0; match < perVoter; match++) {
         const { id, left, right } = snapshot.takes.matchup;
         assert.deepEqual(Object.keys(snapshot.takes.matchup).sort(), [
@@ -206,6 +209,9 @@ async function run(count) {
         );
         assert.ok(!seen.has(id));
         seen.add(id);
+        const pair = JSON.stringify([left, right].sort());
+        assert.ok(!pairs.has(pair));
+        pairs.add(pair);
         exposures[responses.indexOf(left)]++;
         exposures[responses.indexOf(right)]++;
         if (match === 0) assert.equal((await get(cookie)).takes.matchup.id, id);
@@ -223,7 +229,12 @@ async function run(count) {
   assert.equal(voting.takes.votes, perVoter * count);
   assert.equal(voting.takes.matchup, null);
   assert.ok(!JSON.stringify(voting).includes(responses[0]));
-  await wait(Math.max(0, Date.parse(voting.stageEndsAt) - Date.now() + 3150));
+  await wait(
+    Math.max(
+      0,
+      Date.parse(voting.stageEndsAt) - Date.now() + (showcase ? 2150 : 3150),
+    ),
+  );
   const finalizeStart = performance.now();
   const preparation = await Promise.all([...players, undefined].map(get));
   const finalizationMs = Math.round(performance.now() - finalizeStart);
@@ -237,9 +248,14 @@ async function run(count) {
         state.championship.rewardReference === null,
     ),
   );
+  const revealMs = Date.parse(reveal.championship.revealAt) - (opening - 5000);
+  if (showcase) assert.equal(revealMs, 106_000);
   await wait(
-    Math.max(0, Date.parse(reveal.championship.revealAt) - Date.now() + 125),
+    Math.max(0, Date.parse(reveal.championship.revealAt) - Date.now()),
   );
+  const firstPublic = await query((state) => state.stage === "results");
+  const observedResultsMs = Math.round(performance.now() - startRequestAt);
+  assert.equal(firstPublic.championship.winner, "Player 1");
   const requestsStart = performance.now();
   const results = await Promise.all(
     players.map((cookie) =>
@@ -254,7 +270,8 @@ async function run(count) {
       (result) =>
         result.championship.winner === "Player 1" &&
         result.championship.creativeScored === creativityAvailable &&
-        result.results[0].clutch.correctPositions === 21,
+        result.results[0].clutch.correctPositions ===
+          lengths.reduce((sum, length) => sum + length, 0),
     ),
   );
   assert.ok(results[0].championship.rewardReference);
@@ -303,14 +320,15 @@ async function run(count) {
       count,
       registered: players.length,
       submissions: responses.length,
-      acceptedPlays: 3 * count,
+      acceptedPlays: lengths.length * count,
       acceptedShots: 2 * bursts * count,
       votes: voting.takes.votes,
       exposures: [Math.min(...exposures), Math.max(...exposures)],
       completedExposures: exposures.reduce((a, b) => a + b, 0),
       finalizationMs,
       finalizationBurstMs,
-      revealMs: Date.parse(stadium.championship.revealAt) - started,
+      revealMs,
+      observedResultsMs,
       unexpected: 0,
       metrics,
     }),

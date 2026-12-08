@@ -118,7 +118,7 @@ async function buildSnapshot(
     championship && session.starts_at
       ? session.starts_at.getTime() +
         plan.reduce((seconds, stage) => seconds + stage.seconds, 0) * 1000 +
-        4000
+        (round.revealSeconds ?? 4) * 1000
       : null;
   const revealing =
     finished && revealAt !== null && session.server_now.getTime() < revealAt;
@@ -262,6 +262,9 @@ async function buildSnapshot(
     ...(creative ? { fullRally: true } : {}),
     ...(takes ? { takes } : {}),
     ...(championship ? { championshipDemo: true } : {}),
+    ...(round.championshipWeights
+      ? { championshipWeights: round.championshipWeights }
+      : {}),
     session: {
       id: session.id,
       code,

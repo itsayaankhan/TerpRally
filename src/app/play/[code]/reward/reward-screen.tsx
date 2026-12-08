@@ -5,6 +5,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import type { SessionState } from "@/competition/contracts";
+import { ChampionshipScorecard } from "@/app/championship-scorecard";
 import { ArcadeShell } from "@/app/arcade-shell";
 import { requestData } from "@/app/session-client";
 
@@ -35,16 +36,14 @@ export function RewardScreen({ code }: { code: string }) {
     return () => controller.abort();
   }, [code]);
 
-  const championship =
-    state?.format === "arcade" ? state.championship : undefined;
-  const performance =
-    state?.format === "arcade"
-      ? state.results?.find((result) => result.yours)?.performance
-      : undefined;
+  const rally = state?.format === "arcade" ? state : undefined;
+  const championship = rally?.championship;
+  const player = rally?.results?.find((result) => result.yours);
   const visible =
-    state &&
+    rally &&
+    player?.rank === 1 &&
     championship?.rewardReference &&
-    state.serverNow >= championship.revealAt;
+    rally.serverNow >= championship.revealAt;
 
   useEffect(() => {
     if (!visible || !championship?.rewardReference) return;
@@ -72,14 +71,10 @@ export function RewardScreen({ code }: { code: string }) {
           <>
             <p className="show-kicker">FIRST PLACE · MARYLAND HALFTIME</p>
             <h3>{championship.winner}</h3>
-            {performance !== undefined && (
-              <p className="reward-performance">
-                {(performance * 100).toFixed(1)}% championship score
-              </p>
-            )}
+            <ChampionshipScorecard rally={rally} player={player} />
             <div className="reward-prize-box">
-              <strong>{state.session.event.reward}</strong>
-              <small>{state.session.event.rewardNote}</small>
+              <strong>{rally.session.event.reward}</strong>
+              <small>{rally.session.event.rewardNote}</small>
             </div>
             <span
               className={
@@ -99,7 +94,7 @@ export function RewardScreen({ code }: { code: string }) {
                   height={220}
                   unoptimized
                 />
-                <span>SHOW AT REWARDS TABLE</span>
+                <span>SHOW TO THE PRESENTER</span>
               </div>
             )}
             <p className="reward-ref-block">
@@ -109,8 +104,8 @@ export function RewardScreen({ code }: { code: string }) {
             </p>
             <p className="rules">
               {championship.distributedAt
-                ? "Maryland Athletics staff marked this reward distributed."
-                : "Present this winning browser screen to the presenter or Maryland Athletics Rewards table to verify and claim your prize."}
+                ? "The presenter marked this example reward distributed."
+                : "Show your QR code or private reference to the presenter to verify the example reward."}
             </p>
           </>
         ) : (

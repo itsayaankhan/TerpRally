@@ -219,6 +219,9 @@ export default function Presenter() {
                 <option value="accelerated">
                   Quick Rally · two games · about 1 min
                 </option>
+                <option value="showcase">
+                  Showcase Rally · three games · 1 min 46 sec
+                </option>
                 <option value="standard">
                   Full Halftime Rally · three games · about 4 min
                 </option>
@@ -421,9 +424,9 @@ export default function Presenter() {
             <div className="notice">
               <div
                 className="sponsor-recap"
-                aria-label="Sponsor engagement recap"
+                aria-label="Rally engagement recap"
               >
-                <p className="show-kicker">SPONSOR &amp; ATHLETICS RECAP</p>
+                <p className="show-kicker">RALLY ENGAGEMENT RECAP</p>
                 <div className="sponsor-metrics">
                   <div>
                     <strong>{active.participantCount}</strong>

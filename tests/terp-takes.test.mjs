@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { rallyPlan } from "../src/competition/game-plan.ts";
 import { moderateText } from "../src/server/moderation.ts";
 
 test("moderation normalizes and rejects profanity, abuse and contact information", async () => {
@@ -40,7 +41,7 @@ test("moderation normalizes and rejects profanity, abuse and contact information
 });
 
 test(
-  "database allocates 3/4/30-player vote pools and excludes hidden submissions",
+  "Full and Showcase allocate balanced 3/4/30-player vote pools and exclude hidden submissions",
   { timeout: 30_000 },
   async () => {
     const db = new PGlite();
@@ -48,15 +49,24 @@ test(
       const root = new URL("../supabase/migrations/", import.meta.url);
       for (const name of (await readdir(root)).sort())
         await db.exec(await readFile(new URL(name, root), "utf8"));
-      for (const [count, code, perVoter] of [
-        [3, "ABCDEF", 1],
-        [4, "ABCDFG", 3],
-        [30, "ABCDGH", 5],
+      for (const [count, code, perVoter, mode] of [
+        [3, "ABCDEF", 1, "standard"],
+        [4, "ABCDFG", 3, "standard"],
+        [30, "ABCDGH", 5, "standard"],
+        [3, "SHWCSE", 1, "showcase"],
+        [4, "SHWCSF", 3, "showcase"],
+        [30, "SHWCSG", 3, "showcase"],
       ]) {
         const [{ id }] = (
           await db.query(
-            "insert into rally.sessions(join_code, opponent, tipoff_at, venue, mode, reward_title, reward_note, trivia_seconds) values($1,'Away',now(),'Arena','standard','Example','Example',20) returning id",
-            [code],
+            "insert into rally.sessions(join_code, opponent, tipoff_at, venue, mode, reward_title, reward_note, trivia_seconds, game_plan) values($1,'Away',now(),'Arena',$2,'Example','Example',20,$3::jsonb) returning id",
+            [
+              code,
+              mode,
+              mode === "showcase"
+                ? JSON.stringify(rallyPlan(mode, () => 0, "Prompt"))
+                : null,
+            ],
           )
         ).rows;
         await db.query(
@@ -78,6 +88,11 @@ test(
           )
         ).rows;
         assert.equal(matches.length, count * perVoter);
+        const voters = new Map();
+        for (const { voter_id } of matches)
+          voters.set(voter_id, (voters.get(voter_id) ?? 0) + 1);
+        assert.equal(voters.size, count);
+        assert.ok([...voters.values()].every((total) => total === perVoter));
         assert.equal(
           new Set(
             matches.map(
@@ -136,29 +151,38 @@ test(
     try {
       for (const name of (await readdir(root)).sort())
         await db.exec(await readFile(new URL(name, root), "utf8"));
-      const fixture = async (code, full, contestants) => {
-        const plan = [
-          {
-            game: "bucketBlitz",
-            scoring: "championship",
-            seconds: 25,
-            attempts: [0, 1, 2, 3, 4],
-          },
-          ...(full ? [{ game: "takesVote", seconds: 55 }] : []),
-          {
-            game: "clutchTime",
-            seconds: 34,
-            sequences: [
-              [0, 1, 2, 3],
-              [0, 1, 2, 3, 4, 5],
-            ],
-          },
-        ];
+      const fixture = async (
+        code,
+        full,
+        contestants,
+        mode = "standard",
+        current = false,
+      ) => {
+        const plan =
+          current || mode === "showcase"
+            ? rallyPlan(mode, () => 0, "Prompt")
+            : [
+                {
+                  game: "bucketBlitz",
+                  scoring: "championship",
+                  seconds: 25,
+                  attempts: [0, 1, 2, 3, 4],
+                },
+                ...(full ? [{ game: "takesVote", seconds: 55 }] : []),
+                {
+                  game: "clutchTime",
+                  seconds: 34,
+                  sequences: [
+                    [0, 1, 2, 3],
+                    [0, 1, 2, 3, 4, 5],
+                  ],
+                },
+              ];
         const [{ id }] = (
           await db.query(
             `insert into rally.sessions(join_code,opponent,tipoff_at,venue,mode,reward_title,reward_note,trivia_seconds,starts_at,game_plan)
-        values($1,'Away',now(),'Arena','standard','Example','Example',20,now()-interval '10 minutes',$2::jsonb) returning id`,
-            [code, JSON.stringify(plan)],
+        values($1,'Away',now(),'Arena',$3,'Example','Example',20,now()-interval '10 minutes',$2::jsonb) returning id`,
+            [code, JSON.stringify(plan), mode],
           )
         ).rows;
         const people = [];
@@ -181,7 +205,11 @@ test(
           }
           for (const [ordinal, correct] of (data.prefix ?? []).entries()) {
             const body = JSON.stringify(
-              Array(ordinal ? 6 : 4).fill("free-throw"),
+              current || mode === "showcase"
+                ? plan.find(({ game }) => game === "clutchTime").sequences[
+                    ordinal
+                  ]
+                : Array(ordinal ? 6 : 4).fill("free-throw"),
             );
             await db.query(
               "insert into rally.clutch_submissions(session_id,participant_id,ordinal,positions,correct_prefix) values($1,$2,$3,$4::jsonb,$5)",
@@ -274,6 +302,72 @@ test(
       assert.equal(fullRows[0].creative, 0.4);
       assert.equal(fullRows[1].creative, 0.6);
 
+      for (const [mode, code, correct, total] of [
+        ["standard", "SCFULL", 3, 21],
+        ["showcase", "SCSHWX", 3, 8],
+      ]) {
+        const current = await fixture(
+          code,
+          true,
+          [
+            { name: "Top shooter", baskets: 4, prefix: [0] },
+            { name: "Balanced", baskets: 2, prefix: [correct] },
+            { name: "Third player", baskets: 0, prefix: [0] },
+            { name: "Fourth player", baskets: 0, prefix: [0] },
+            { name: "Skipped creativity", baskets: 5, prefix: [0] },
+            { name: "Skipped memory", baskets: 6 },
+          ],
+          mode,
+          true,
+        );
+
+        const responseIds = [];
+        for (const participant of current.people.slice(0, 4)) {
+          const [{ id }] = (
+            await db.query(
+              "insert into rally.takes_responses(session_id,participant_id,body) values($1,$2,'An original take') returning id",
+              [current.id, participant],
+            )
+          ).rows;
+          responseIds.push(id);
+        }
+        // Two exposures per take: the shooter loses both, the balanced player wins both.
+        for (const [voter, left, right, vote] of [
+          [2, 0, 1, 1],
+          [3, 0, 1, 1],
+          [0, 2, 3, 2],
+          [1, 2, 3, 3],
+        ]) {
+          await db.query(
+            `insert into rally.takes_matches(session_id,voter_id,ordinal,left_id,right_id,vote)
+              values($1,$2,0,$3,$4,$5)`,
+            [
+              current.id,
+              current.people[voter],
+              responseIds[left],
+              responseIds[right],
+              responseIds[vote],
+            ],
+          );
+        }
+        const scored = await finish(current.id);
+        assert.equal(scored.length, 4);
+        assert.equal(scored[0].name, "Top shooter");
+        assert.equal(scored[0].creative, 1 / 3);
+        assert.equal(scored[0].numerator, 600_000_000);
+        assert.equal(scored[0].denominator, 1_000_000_000);
+        assert.equal(scored[1].name, "Balanced");
+        assert.equal(scored[1].creative, 2 / 3);
+        assert.equal(
+          scored[1].numerator,
+          Math.round(
+            (0.45 / 2 + (0.1 * correct) / total + (0.45 * 2) / 3) * 1e9,
+          ),
+        );
+        assert.equal(scored.filter((row) => row.reward).length, 1);
+        assert.deepEqual(await finish(current.id), scored);
+      }
+
       const fallback = await fixture("ABCDEK", true, [
         { name: "Only player", baskets: 1, prefix: [0, 0] },
       ]);
@@ -282,6 +376,43 @@ test(
       assert.equal(rows[0].numerator, 40);
       assert.equal(rows[0].denominator, 350);
       assert.ok(rows[0].reward);
+      const showcase = await fixture(
+        "SHWCSH",
+        true,
+        [
+          { name: "Showcase champion", baskets: 1, prefix: [8] },
+          { name: "Second player", baskets: 0, prefix: [4] },
+          { name: "Third player", baskets: 0, prefix: [2] },
+        ],
+        "showcase",
+      );
+      await db.query(
+        `insert into rally.takes_responses(session_id, participant_id, body)
+          select session_id, id, 'An original take' from rally.session_participants where session_id=$1`,
+        [showcase.id],
+      );
+      await db.query("select rally.assign_takes($1, now())", [showcase.id]);
+      const [match] = (
+        await db.query(
+          "select id from rally.takes_matches where session_id=$1 limit 1",
+          [showcase.id],
+        )
+      ).rows;
+      assert.ok(match);
+      await db.query(
+        "update rally.takes_matches set vote=left_id where id=$1",
+        [match.id],
+      );
+      const showcaseRows = await finish(showcase.id);
+      assert.equal(showcaseRows.length, 3);
+      assert.ok(showcaseRows.every((row) => row.creative === null));
+      assert.equal(showcaseRows[0].name, "Showcase champion");
+      assert.ok(showcaseRows[0].reward);
+      assert.equal(showcaseRows[0].numerator / showcaseRows[0].denominator, 1);
+      assert.equal(
+        showcaseRows[1].numerator / showcaseRows[1].denominator,
+        5 / 55,
+      );
       const single = await fixture("ABCEFG", false, [
         { name: "Solo", baskets: 1 },
       ]);

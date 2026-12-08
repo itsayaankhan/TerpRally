@@ -1,12 +1,14 @@
 import { takesRounds, type TakesRound } from "./terp-takes.ts";
 import { clutchRound, type ClutchRound } from "./clutch-time.ts";
 import type { Hoop } from "./bucket-blitz.ts";
-import type { Mode } from "./contracts.ts";
+import type { ChampionshipWeights, Mode } from "./contracts.ts";
 
 export interface BucketBlitzRound {
   game: "bucketBlitz";
   seconds: number;
   attempts: Hoop[];
+  revealSeconds?: number;
+  championshipWeights?: ChampionshipWeights;
   /** Older frozen plans have a fixed attempt pool. */
   scoring?: "timed" | "championship" | "continuous";
 }
@@ -83,7 +85,7 @@ export function shotSlot(
 export function continuousBucketRound(mode: Mode): BucketBlitzRound {
   return {
     game: "bucketBlitz",
-    seconds: mode === "standard" ? 60 : 25,
+    seconds: mode === "standard" ? 60 : mode === "showcase" ? 23 : 25,
     scoring: "continuous",
     attempts: [demoBucketRound().attempts[0]],
   };
@@ -95,10 +97,17 @@ export function rallyPlan(
   prompt: string,
 ): GamePlan {
   const full = mode === "standard";
+  const showcase = mode === "showcase";
   const bucket = continuousBucketRound(mode);
   return [
     {
       ...bucket,
+      ...(showcase ? { revealSeconds: 4 } : {}),
+      ...(full || showcase
+        ? {
+            championshipWeights: { basketball: 45, memory: 10, creativity: 45 },
+          }
+        : {}),
       attempts: [
         {
           ...bucket.attempts[0],
@@ -112,10 +121,13 @@ export function rallyPlan(
         },
       ],
     },
-    { game: "transition", seconds: full ? 3 : 4 },
-    clutchRound(full, choose, !full),
-    ...(full
-      ? [{ game: "transition" as const, seconds: 2 }, ...takesRounds(prompt)]
+    { game: "transition", seconds: showcase ? 2 : full ? 3 : 4 },
+    clutchRound(full, choose, !full, showcase),
+    ...(full || showcase
+      ? [
+          { game: "transition" as const, seconds: 2 },
+          ...takesRounds(prompt, showcase),
+        ]
       : []),
   ];
 }

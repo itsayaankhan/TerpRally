@@ -82,3 +82,42 @@ test("new Full Rally moves from Clutch Time through Terp Takes and settles at 22
   ])
     assert.equal(gamePhase(5000, at, plan).stage, stage);
 });
+
+test("Showcase freezes one eight-position play, three comparisons and a 106-second schedule", async () => {
+  const { gamePhase } = await import("../src/competition/timeline.ts");
+  const { rallyPlan } = await import("../src/competition/game-plan.ts");
+  const { isClutchRound } = await import("../src/competition/clutch-time.ts");
+  const plan = JSON.parse(
+    JSON.stringify(rallyPlan("showcase", () => 0, "Prompt")),
+  );
+  const timeline = [
+    [0, "lobby"],
+    [5, "bucketBlitz"],
+    [28, "transition"],
+    [30, "clutchTime"],
+    [45, "transition"],
+    [47, "takesIntro"],
+    [50, "takesSubmit"],
+    [75, "takesVote"],
+    [100, "takesOutro"],
+    [102, "results"],
+  ];
+  for (const [index, [seconds, stage]] of timeline.entries()) {
+    const now = seconds * 1000;
+    const next = timeline[index + 1];
+    const phase = gamePhase(5000, now, plan);
+    assert.equal(phase.stage, stage);
+    if (next) {
+      assert.equal(Date.parse(phase.stageEndsAt), next[0] * 1000);
+      assert.equal(gamePhase(5000, next[0] * 1000 - 1, plan).stage, stage);
+    }
+  }
+  assert.equal(102 + plan[0].revealSeconds, 106);
+  const memory = plan.find(({ game }) => game === "clutchTime");
+  assert.ok(isClutchRound(memory));
+  assert.deepEqual(
+    memory.sequences.map((sequence) => sequence.length),
+    [8],
+  );
+  assert.equal(plan.find(({ game }) => game === "takesVote").maxComparisons, 3);
+});

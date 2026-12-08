@@ -40,7 +40,10 @@ paths:
                 venue: { type: string, minLength: 2, maxLength: 48 }
                 reward: { type: string, minLength: 2, maxLength: 80 }
                 tipoffAt: { type: string, format: date-time }
-                mode: { type: string, enum: [accelerated, standard] }
+                mode:
+                  type: string
+                  enum: [accelerated, standard, showcase]
+                  description: Showcase Rally schedules three games over 106 seconds from Start and assigns up to three anonymous comparisons per participant.
                 eventTitle: { type: string, minLength: 2, maxLength: 80 }
       responses:
         "201":
@@ -554,6 +557,14 @@ components:
                       text: { type: string }
                       hidden: { type: boolean }
         championshipDemo: { type: boolean, enum: [true] }
+        championshipWeights:
+          type: object
+          description: Frozen percentage weights for newly created Full and Showcase Rallies. When creativity is globally unscored, renormalize the objective weights. Older plans omit this field.
+          required: [basketball, memory, creativity]
+          properties:
+            basketball: { type: integer }
+            memory: { type: integer }
+            creativity: { type: integer }
         championship:
           type: object
           description: Finalized championship outcome. The reference is available only to the winning browser and authorized operator.
@@ -712,4 +723,4 @@ components:
             reward: { type: string }
             rewardNote: { type: string }
             simulated: { type: boolean }
-            mode: { type: string, enum: [accelerated, standard] }
+            mode: { type: string, enum: [accelerated, standard, showcase] }

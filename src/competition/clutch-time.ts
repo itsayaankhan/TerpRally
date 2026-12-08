@@ -27,9 +27,16 @@ export function clutchRound(
   standard: boolean,
   choose: (max: number) => number,
   demo = false,
+  showcase = false,
 ): ClutchRound {
-  const lengths = standard ? [5, 7, 9] : demo ? [5, 7] : [3, 4];
-  const slotMs = standard ? 16_000 : demo ? 13_000 : 17_000;
+  const lengths = showcase
+    ? [8]
+    : standard
+      ? [5, 7, 9]
+      : demo
+        ? [5, 7]
+        : [3, 4];
+  const slotMs = showcase ? 15_000 : standard ? 16_000 : demo ? 13_000 : 17_000;
   return {
     game: "clutchTime",
     seconds: (slotMs * lengths.length) / 1000,

@@ -1,7 +1,7 @@
 import type { PositionId } from "./clutch-time.ts";
 import type { Hoop, ShotInput } from "./bucket-blitz.ts";
 
-export type Mode = "accelerated" | "standard";
+export type Mode = "accelerated" | "standard" | "showcase";
 export type Stage = "lobby" | "trivia" | "results";
 
 export type SessionStatus = "lobby" | "live" | "completed";
@@ -164,6 +164,12 @@ export interface ArcadeResult extends BucketResult {
   performance?: number;
 }
 
+export interface ChampionshipWeights {
+  basketball: number;
+  memory: number;
+  creativity: number;
+}
+
 export interface ArcadeSessionState {
   format: "arcade";
   session: LegacySessionState["session"] & { title: string };
@@ -196,6 +202,7 @@ export interface ArcadeSessionState {
   clutchTotalPositions: number | null;
   results: ArcadeResult[] | null;
   championshipDemo?: true;
+  championshipWeights?: ChampionshipWeights;
   fullRally?: true;
   takes?: {
     prompt: string;

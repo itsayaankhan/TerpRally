@@ -1,5 +1,17 @@
 # TerpRally progress
 
+## Championship scoring and results
+
+- New Full and Showcase plans freeze 45% Bucket Blitz, 10% Clutch Time, and 45% Terp Takes. When creativity is globally unscored, the objective games use the frozen 45:10 ratio. Earlier plans and Quick retain their original scoring.
+- Final player screens show personal placement, overall score, and a game breakdown. The private winner screen retains the example reward reference and claim QR. The projector shows the champion and top three, and presenter and reward copy identify the event as a demo.
+- Controlled PGlite fixtures verified both new scoring profiles, legacy scoring, coverage fallback, eligibility and stable winner assignment. Local HTTP and Chromium checks verified reward visibility by identity, personal scorecards at 375 px, and the projector podium.
+
+## Showcase Rally
+
+- The presenter can select Showcase Rally for a 106-second competition. The session freezes the phase lengths, one eight-position Clutch Time sequence, and a cap of three anonymous Terp Takes comparisons per participant. Migration 013 accepts the new mode and applies the stored cap, while legacy plans retain their existing allocation.
+- One 30-player automated loopback run against Next.js and PGlite reached public results 106.454 seconds after the Start request. It accepted 300 shots, 30 memory plays, 30 takes, and all 90 assigned votes, with six completed appearances per take and zero unexpected HTTP failures. Creativity counted. Targeted database tests also verified objective fallback when Showcase voting coverage was insufficient.
+- Rerun the workload with `TERPRALLY_SHOWCASE=1 npm run test:load:full -- 30` against a local server with `DEMO_OPERATOR_TOKEN` set for both processes. The run exercised the HTTP flow using automated clients.
+
 ## Moving-hoop and three-game finale
 
 - In the original `8837H2` development session, the browser displayed Reconnect and the results GET returned HTTP 503. The log identified SQLSTATE `42703` for `championship.distributed_at`. The running embedded connection had schema migrations through 006 while hot-reloaded results code required 007. The frozen plan also identified this invitation as a two-game Quick Rally.

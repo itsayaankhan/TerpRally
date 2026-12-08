@@ -234,7 +234,7 @@ export async function createSession(request: NextRequest) {
       !opponent ||
       !venue ||
       !reward ||
-      (mode !== "standard" && mode !== "accelerated") ||
+      (mode !== "standard" && mode !== "accelerated" && mode !== "showcase") ||
       typeof tipoff !== "string" ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(
         tipoff,

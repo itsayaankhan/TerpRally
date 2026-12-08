@@ -21,13 +21,16 @@ export const prompts = [
 
 export type TakesRound =
   | { game: "takesIntro"; seconds: number; prompt: string }
-  | { game: "takesSubmit" | "takesVote" | "takesOutro"; seconds: number };
+  | { game: "takesSubmit" | "takesOutro"; seconds: number }
+  | { game: "takesVote"; seconds: number; maxComparisons?: number };
 
-export function takesRounds(prompt: string): TakesRound[] {
+export function takesRounds(prompt: string, showcase = false): TakesRound[] {
   return [
-    { game: "takesIntro", seconds: 5, prompt },
-    { game: "takesSubmit", seconds: 45 },
-    { game: "takesVote", seconds: 55 },
-    { game: "takesOutro", seconds: 3 },
+    { game: "takesIntro", seconds: showcase ? 3 : 5, prompt },
+    { game: "takesSubmit", seconds: showcase ? 25 : 45 },
+    showcase
+      ? { game: "takesVote", seconds: 25, maxComparisons: 3 }
+      : { game: "takesVote", seconds: 55 },
+    { game: "takesOutro", seconds: showcase ? 2 : 3 },
   ];
 }
