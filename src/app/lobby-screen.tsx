@@ -454,14 +454,16 @@ export default function LobbyScreen({
             <p>Example reward · {arcade.session.event.reward}</p>
           )}
         </section>
-        <ol className="results podium-results" aria-label="Podium">
+        <ol className="podium podium-results" aria-label="Podium">
           {arcade.results
             .filter((row) => row.rank && row.rank <= 3)
             .map((row) => (
-              <li key={row.rank}>
-                <strong>#{row.rank}</strong>
-                <span>{row.displayName}</span>
-                <span>{((row.performance ?? 0) * 100).toFixed(1)}%</span>
+              <li key={row.rank} className={`podium-card place-${row.rank}`}>
+                <strong className="podium-rank">#{row.rank}</strong>
+                <span className="podium-name">{row.displayName}</span>
+                <span className="podium-stat">
+                  {((row.performance ?? 0) * 100).toFixed(1)}%
+                </span>
               </li>
             ))}
         </ol>
@@ -776,11 +778,9 @@ export default function LobbyScreen({
         )}
         {state && stage === "lobby" && (
           <>
-            <p>
-              Join code{" "}
-              <strong className="gold stadium-code">
-                {state.session.code}
-              </strong>
+            <p className="join-code-banner">
+              <span>Join code</span>
+              <strong>{state.session.code}</strong>
             </p>
             {board && joinUrl && (
               <div className="share">

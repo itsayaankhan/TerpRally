@@ -1,5 +1,9 @@
 # TerpRally progress
 
+## Main branch integration
+
+- Integrated the Maryland theme branch’s red browser theme color, lobby join-code banner, and projector podium cards. The podium uses persisted championship ranks, and the player scorecard, private QR, and three-game flows retain their existing behavior.
+
 ## Championship scoring and results
 
 - New Full and Showcase plans freeze 45% Bucket Blitz, 10% Clutch Time, and 45% Terp Takes. When creativity is globally unscored, the objective games use the frozen 45:10 ratio. Earlier plans and Quick retain their original scoring.

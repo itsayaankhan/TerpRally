@@ -134,3 +134,7 @@ These are local PGlite production-build measurements on loopback. The 1-, 2-, 3-
 The overlapping cohorts imposed heavier bursts. Shot p95 reached 1,931 ms for the 30-player cohort and 3,108 ms for the 55-player cohort in that run. The optimized shot path was measured in the isolated test above, so these figures also reflect different concurrent load. In a development three-player run, concurrent requests completed the finalization and redacted reveal read in 33 ms. The separate subsequent results read burst took 973 ms.
 
 A separate production Full Rally with three eligible players and zero accepted takes finished with objective scoring, zero votes and a 44 ms finalization and redacted reveal read. After a clean shutdown the overlapping-load database retained 2,609 shots and nine finalized rewards, with no duplicate shot IDs or session rewards. A real browser reload retained and banked a partial memory play. In a 375×460 layout fixture, the focused Terp Takes form left the prompt, timer and submit button in view.
+
+## Larger venue planning
+
+The earlier Maryland theme proposal outlined a separation between public phase and aggregate broadcasts and private player writes. This remains a possible way to reduce polling pressure at arena scale after measuring deployed traffic. A real prize program would also require a staffed, single-use claim flow with an auditable redemption record. The current demo uses the presenter’s distribution action and a private example reward.
