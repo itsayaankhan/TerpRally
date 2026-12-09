@@ -13,7 +13,7 @@ export async function requestData<T>(
   path: string,
   options: RequestInit & { timeoutMs?: number } = {},
 ): Promise<T> {
-  const { signal, timeoutMs = 15000, ...init } = options;
+  const { signal, timeoutMs = 30000, ...init } = options;
   const controller = new AbortController();
   let timedOut = false;
   const abort = () => controller.abort();

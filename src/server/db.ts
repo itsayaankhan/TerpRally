@@ -21,7 +21,12 @@ const state = globalThis as typeof globalThis & {
 async function connect(): Promise<Database> {
   const url = databaseUrl();
   if (url) {
-    const sql = postgres(url, { prepare: false, max: 3 });
+    const sql = postgres(url, {
+      prepare: false,
+      max: 5,
+      idle_timeout: 20,
+      connect_timeout: 15,
+    });
     return {
       async query<Row extends Record<string, unknown>>(
         statement: string,

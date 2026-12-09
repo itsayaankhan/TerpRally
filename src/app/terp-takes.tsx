@@ -42,7 +42,7 @@ export function TerpTakes({
     try {
       await requestData(`${path}/${action}`, {
         ...post(body),
-        timeoutMs: 12000,
+        timeoutMs: 30000,
       });
       playVoteLock();
       if (action === "take") {
