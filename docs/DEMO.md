@@ -1,18 +1,84 @@
 # Demo runbook
 
-## Preflight
+## Pin the public rehearsal release
 
-**Public rehearsal.** Provision a Next.js Node runtime and a shared PostgreSQL 15+ database. Apply the SQL files in `supabase/migrations/` in filename order using a migration runner that records applied files. Allocate a separate rehearsal database from any production competition data. Set `DATABASE_URL` to the pooled TLS connection and `DEMO_OPERATOR_TOKEN` to a private, URL-safe token of at least 32 characters. Build with Node 24 and `npm ci && npm run build`. Serve over HTTPS. Open the public site from a phone on cellular and verify QR origin, cookies, persistence, timings, and operator access. Run the load script against a dedicated rehearsal instance with the organizer's authorization.
+Use `itsayaankhan/TerpRally`, branch `main`, commit `e8ce67d9b47eb97c9bcfe1623a15632da55171a8`. It contains all three games, Showcase, the frozen championship weights, and all 14 migrations. The following fresh checkout leaves the existing working copy alone.
 
-**Local rehearsal.** Use Node 24, run `npm ci`, and put the operator token in `.env.local`. Keep `DATABASE_URL` empty for PGlite. Use one running process per embedded database directory and run separate development and production rehearsals in isolated directories. Run `npm run dev -- --hostname 0.0.0.0` and open `http://<reachable-LAN-IP>:3000/presenter`. Use a network that permits device-to-device connections. The board encodes the origin from which it was opened.
+```sh
+git clone --branch main --single-branch \
+  https://github.com/itsayaankhan/TerpRally.git terprally-rehearsal
+cd terprally-rehearsal
+git switch --detach e8ce67d9b47eb97c9bcfe1623a15632da55171a8
+git rev-parse HEAD
+git status --short
+```
+
+### Supabase
+
+1. Create or select a **dedicated, empty rehearsal project**. Use its project reference from the dashboard. Keep the database password in a password manager. Leave the `rally` schema out of the Data API's exposed schemas.
+2. From the pinned checkout, run the official Supabase CLI in a temporary migration directory so its project link and generated config stay out of the deployment source. Enter any requested password in the private CLI prompt. Check the project reference and all 14 files in the dry run before confirming the push prompt. The final list should match local and remote versions through `202612060014`. The fictional legacy seed is optional for Showcase, which creates a fresh session through the presenter. [Supabase CLI migration workflow](https://supabase.com/docs/guides/local-development/local-and-hosted-projects)
+
+   ```sh
+   (
+     set -e
+     migration_dir=$(mktemp -d)
+     mkdir -p "$migration_dir/supabase"
+     cp -R supabase/migrations "$migration_dir/supabase/"
+     cd "$migration_dir"
+     supabase login
+     supabase init
+     supabase link --project-ref REHEARSAL_PROJECT_REF
+     supabase db push --remote --dry-run
+     supabase db push --remote
+     supabase migration list --remote
+   )
+   ```
+
+3. In the same project, open **Connect → Transaction pooler** and copy its URI for Vercel. Insert the URL-encoded database password. Preserve the supplied username, hostname, port and database. Set `sslmode=require`, using `&sslmode=require` if another query parameter is already present. The shared pooler URL takes this form. [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres)
+
+   ```text
+   postgresql://postgres.REHEARSAL_PROJECT_REF:URL_ENCODED_PASSWORD@POOLER_HOST:6543/postgres?sslmode=require
+   ```
+
+### Vercel
+
+1. From the pinned checkout use `vercel link` and select or create a **dedicated rehearsal project**. Use the Next.js preset, repository root, and Node.js **24.x**. Place the Functions region near the Supabase region. For Git-connected deployments, set **Settings → Environments → Production → Branch Tracking** to `main` before serving the project domain. Use the pinned CLI upload to deploy the exact rehearsal revision. [Vercel Git branch tracking](https://vercel.com/docs/git#production-branch) · [Vercel Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
+2. Under **Settings → Environment Variables**, add the following server-only variables to **Production**. Paste values into the dashboard or private CLI prompts, and keep them out of Git, chat, URLs, and shell history. Generate the presenter token privately with `openssl rand -hex 32`.
+
+   | Variable              | Value                                                                            |
+   | --------------------- | -------------------------------------------------------------------------------- |
+   | `DATABASE_URL`        | TLS-enabled transaction-pooler URI from the rehearsal Supabase project           |
+   | `DEMO_OPERATOR_TOKEN` | Private 64-character hex token. The app accepts at least 32 URL-safe characters. |
+
+3. Confirm the checkout still reports the pinned SHA, the working tree is clean, and the link points to the rehearsal project, then run `vercel deploy --prod`. Check that the deployment becomes **Ready** and open the rehearsal project’s public production domain over HTTPS. Deployment protection on generated deployment or preview URLs can require a Vercel login. Use the project's public production domain for the demo and keep the application’s presenter login enabled. [Vercel CLI deploy](https://vercel.com/docs/cli/deploy) · [Deployment protection](https://vercel.com/docs/deployment-protection)
+
+### Verify access and run one rehearsal
+
+1. On the public domain, open `/presenter` and sign in. Create an unstarted **Showcase Rally** for access checks, then open the board. The app generates a QR from the board’s current origin and `/play/<code>`. From an incognito browser and a second phone on cellular, verify the QR leads to the same HTTPS origin and code, both clients can join independently, and the projector count becomes two. Refresh both clients and check that each identity persists. Confirm an unauthenticated browser cannot create a session or access the operator view.
+2. Run the workload once from Node 24 against that same public domain. It creates a separate event with 30 automated identities. Begin with an accurate system clock. Enter the presenter token when the terminal prompts. The shell block is for Bash.
+
+   ```bash
+   npm ci
+   (
+     set +x
+     export TERPRALLY_TEST_URL='https://YOUR-REHEARSAL-DOMAIN'
+     read -r -s -p 'Rehearsal presenter token: ' DEMO_OPERATOR_TOKEN
+     printf '\n'
+     export DEMO_OPERATOR_TOKEN
+     TERPRALLY_SHOWCASE=1 npm run test:load:full -- 30
+   )
+   ```
+
+3. Save the JSON output. Expect 30 registrations, 300 shots, 30 memory plays, 30 takes, and 90 votes across the three comparisons per player. Record min/max completed exposures, median/p95/max latency by request type, finalization and final-read burst timings, scheduled and observed reveal time, and unexpected failures. The workload asserts moderation, phase restrictions, reward privacy, a stable champion across player and board reads, and idempotent reward distribution. Hosted evidence requires a successful run on the public URL.
 
 ## Run of show
 
-1. Unlock `/presenter`, select **Quick Rally**, enter the event and example reward, and choose **Create new event**. Open the board in its own tab. Use the browser's fullscreen command and keep presenter controls in a separate window.
-2. Open registration before the timer if possible. On screen, ask players to scan, enter a display name, and join. Use the board count as confirmation. Allow about 20 seconds in the talk track, with actual join time dependent on the crowd.
-3. Press **Start halftime** once. The engine schedules 5 seconds opening, 25 seconds Bucket Blitz, 4 seconds transition, and 26 seconds Clutch Time. Tell players to swipe toward the hoop and keep shooting until the buzzer. For Clutch Time, watch each pass, and tap the spots in order. The final tap submits the play.
-4. The database finalizes around 60 seconds after Start. The stadium and player reveal follows the four-second final-whistle beat. Explain that basketball relative to the best eligible basket count and correct passes out of twelve are weighted four to three, and that players must submit in both games. Show the winner's own phone and compare its private reference with the authorized presenter record. Reserve the remaining presentation time for questions.
-5. Create a new event for a fresh run. If a running event breaks, choose **Cancel session**, confirm, then create a new event and display its new QR.
+1. On the public domain, unlock `/presenter`, choose **Showcase Rally** and **Create new event** with a fictional example reward. Open the fresh board full-screen and keep presenter controls in a separate window. Register the room before starting the two-minute presentation.
+2. Press **Start halftime** once. Cue the games at 0:05 for Bucket Blitz, 0:30 for the single eight-pass Clutch Time play, 0:47 for the Terp Takes introduction, 0:50 for writing, and 1:15 for voting. Ask players to finish every anonymous comparison.
+3. The voting buzzer is at 1:40, the final reveal begins at 1:42, and the champion and podium appear at 1:46. Explain that Bucket Blitz, Clutch Time and Terp Takes count for 45%, 10% and 45% when voting coverage qualifies. Have the winner open their own private reward QR and verify it against the presenter.
+4. For a fresh run, create a new event. If an active event breaks, use **Cancel session**, confirm, and create a new event with a new QR.
+
+**LAN backup.** With Node 24 and an isolated local checkout, run `npm ci`, set only the local presenter token in `.env.local`, and run `npm run dev -- --hostname 0.0.0.0`. Open `http://<reachable-LAN-IP>:3000/presenter` and the board on the same origin. One server process owns that PGlite database. Test the backup network before the event.
 
 ## If something goes wrong
 

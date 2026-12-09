@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc"><title id="title">TerpRally detailed architecture</title><desc id="desc">Three browser surfaces exchange HTTPS requests and filtered snapshots with Next.js on Vercel. Game validation runs in application modules. Supabase PostgreSQL handles persistence, voting assignments, integrity, and transactional championship finalization.</desc>
+<defs><marker id="write" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b8142e"/></marker><marker id="read" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#4d484e"/></marker></defs>
+<rect x="0" y="0" width="1920" height="1080" rx="0" fill="#f7f4ef" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1920" height="11" rx="0" fill="#17171b" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="268" height="11" rx="0" fill="#b8142e" stroke="none" stroke-width="1.5"/>
+<rect x="268" y="0" width="117" height="11" rx="0" fill="#ffd34e" stroke="none" stroke-width="1.5"/>
+<text x="64" y="60" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#b8142e" text-anchor="start">TERPRALLY  /  SYSTEM ARCHITECTURE</text>
+<text x="64" y="127" font-family="Arial, Helvetica, sans-serif" font-size="60" font-weight="700" fill="#17171b" text-anchor="start">How a rally runs</text>
+<text x="67" y="171" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="400" fill="#4d484e" text-anchor="start">Hosted execution, data boundaries and the path from one invitation to a persisted champion.</text>
+<text x="1856" y="62" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#4d484e" text-anchor="end">TECHNICAL Q&amp;A</text>
+<rect x="64" y="218" width="330" height="637" rx="14" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<rect x="64" y="218" width="330" height="79" rx="14" fill="#17171b" stroke="none" stroke-width="1.5"/>
+<rect x="64" y="282" width="330" height="15" rx="0" fill="#17171b" stroke="none" stroke-width="1.5"/>
+<text x="86" y="250" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#fff" text-anchor="start">React browsers</text>
+<text x="86" y="277" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#fff" text-anchor="start">Client interaction and rendering</text>
+<rect x="504" y="218" width="762" height="637" rx="14" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<rect x="504" y="218" width="762" height="79" rx="14" fill="#b8142e" stroke="none" stroke-width="1.5"/>
+<rect x="504" y="282" width="762" height="15" rx="0" fill="#b8142e" stroke="none" stroke-width="1.5"/>
+<text x="526" y="250" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#fff" text-anchor="start">Next.js on Vercel</text>
+<text x="526" y="277" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#fff" text-anchor="start">REST handlers and game validation</text>
+<rect x="1382" y="218" width="474" height="637" rx="14" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<rect x="1382" y="218" width="474" height="79" rx="14" fill="#ffd34e" stroke="none" stroke-width="1.5"/>
+<rect x="1382" y="282" width="474" height="15" rx="0" fill="#ffd34e" stroke="none" stroke-width="1.5"/>
+<text x="1404" y="250" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#17171b" text-anchor="start">Supabase PostgreSQL</text>
+<text x="1404" y="277" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#17171b" text-anchor="start">Production · pooled TLS via postgres.js</text>
+<rect x="81" y="315" width="296" height="107" rx="11" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="97" y="346" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#17171b" text-anchor="start">Presenter</text>
+<text x="97" y="373" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Token login · create / start</text>
+<text x="97" y="397" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Review takes · record rewards</text>
+<rect x="81" y="436" width="296" height="107" rx="11" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="97" y="467" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#17171b" text-anchor="start">Stadium board</text>
+<text x="97" y="494" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Generate join QR; poll aggregates</text>
+<text x="97" y="518" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Reveal champion and podium</text>
+<rect x="81" y="557" width="296" height="133" rx="11" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="97" y="588" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#17171b" text-anchor="start">Participant</text>
+<text x="97" y="615" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Join with an HTTP-only cookie</text>
+<text x="97" y="639" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Animate, tap, submit and vote</text>
+<text x="97" y="663" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">See personal score and rank</text>
+<rect x="81" y="704" width="296" height="132" rx="11" fill="#f4f0eb" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="97" y="735" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#17171b" text-anchor="start">Snapshot handling</text>
+<text x="97" y="762" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Render from server timestamps</text>
+<text x="97" y="786" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Retry polling and refresh state</text>
+<text x="97" y="810" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Winner can open private QR</text>
+<rect x="523" y="315" width="724" height="116" rx="11" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="539" y="346" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" fill="#17171b" text-anchor="start">REST, identity &amp; authorization</text>
+<text x="539" y="373" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" fill="#4d484e" text-anchor="start">GET snapshots · POST mutations via /api/sessions</text>
+<text x="539" y="398" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" fill="#4d484e" text-anchor="start">Join code scopes the rally; cookie hash identifies the player</text>
+<text x="539" y="423" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" fill="#4d484e" text-anchor="start">Presenter bearer token or signed cookie + presenter header</text>
+<rect x="523" y="445" width="724" height="116" rx="11" fill="#fff4ee" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="539" y="476" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" fill="#17171b" text-anchor="start">Session coordinator</text>
+<text x="539" y="503" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" fill="#4d484e" text-anchor="start">Freeze rules and content; persist a database-clock start</text>
+<text x="539" y="528" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" fill="#4d484e" text-anchor="start">Derive phase and deadlines on request; filter each view</text>
+<text x="539" y="553" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" fill="#4d484e" text-anchor="start">Reads trigger voting assignment and finalization when due</text>
+<rect x="523" y="577" width="236" height="143" rx="11" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="539" y="608" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#17171b" text-anchor="start">Bucket Blitz</text>
+<text x="539" y="635" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Shared hoop geometry</text>
+<text x="539" y="659" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Server resolves motion,</text>
+<text x="539" y="683" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">makes and precision</text>
+<rect x="767" y="577" width="236" height="143" rx="11" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="783" y="608" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#17171b" text-anchor="start">Clutch Time</text>
+<text x="783" y="635" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Freeze sequences</text>
+<text x="783" y="659" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Validate taps and credit</text>
+<text x="783" y="683" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">the correct prefix</text>
+<rect x="1011" y="577" width="236" height="143" rx="11" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="1027" y="608" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#17171b" text-anchor="start">Terp Takes</text>
+<text x="1027" y="635" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Freeze prompt; screen</text>
+<text x="1027" y="659" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">names and takes locally</text>
+<text x="1027" y="683" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Serve anonymous pairs</text>
+<rect x="523" y="733" width="724" height="103" rx="11" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="539" y="764" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" fill="#17171b" text-anchor="start">Visibility at reveal</text>
+<text x="539" y="791" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" fill="#4d484e" text-anchor="start">Results withheld during reveal beat; board gets public ranks</text>
+<text x="539" y="816" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" fill="#4d484e" text-anchor="start">Reward reference scoped to the winner’s cookie or presenter</text>
+<rect x="1400" y="315" width="438" height="104" rx="11" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="1416" y="346" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#17171b" text-anchor="start">Rally records</text>
+<text x="1416" y="373" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Sessions, participants and frozen game plan</text>
+<text x="1416" y="397" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Constraints and session-scoped writes</text>
+<rect x="1400" y="433" width="438" height="123" rx="11" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="1416" y="464" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#17171b" text-anchor="start">Submission &amp; vote tables</text>
+<text x="1416" y="491" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Shots and memory plays; takes and matchups</text>
+<text x="1416" y="515" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Deadlines and duplicate guards; hide invalidates</text>
+<text x="1416" y="539" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">affected votes; assignment balances exposure</text>
+<rect x="1400" y="570" width="438" height="149" rx="11" fill="#fff7db" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="1416" y="601" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#17171b" text-anchor="start">PL/pgSQL finalization</text>
+<text x="1416" y="628" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Normalize; check eligibility and vote coverage</text>
+<text x="1416" y="652" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">45% hoops · 10% memory · 45% takes*</text>
+<text x="1416" y="676" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Tie-break by merit, then secure random order</text>
+<text x="1416" y="700" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Lock session and persist ranks + one reward</text>
+<rect x="1400" y="733" width="438" height="103" rx="11" fill="#fff" stroke="#dcd4cf" stroke-width="1.5"/>
+<text x="1416" y="764" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#17171b" text-anchor="start">Results &amp; distribution</text>
+<text x="1416" y="791" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">Scores, placements, private reference</text>
+<text x="1416" y="815" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">and idempotent presenter distribution</text>
+<text x="449.0" y="461" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#b8142e" text-anchor="middle">GET / POST</text>
+<path d="M399 475H497" stroke="#b8142e" stroke-width="3" fill="none" marker-end="url(#write)"/>
+<path d="M499 517H401" stroke="#4d484e" stroke-width="3" fill="none" stroke-dasharray="7 5" marker-end="url(#read)"/>
+<text x="449.0" y="540" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#4d484e" text-anchor="middle">Snapshots</text>
+<text x="1324.0" y="461" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#b8142e" text-anchor="middle">SQL calls</text>
+<path d="M1271 475H1375" stroke="#b8142e" stroke-width="3" fill="none" marker-end="url(#write)"/>
+<path d="M1377 517H1273" stroke="#4d484e" stroke-width="3" fill="none" stroke-dasharray="7 5" marker-end="url(#read)"/>
+<text x="1324.0" y="540" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#4d484e" text-anchor="middle">Rows / status</text>
+<rect x="64" y="888" width="1792" height="130" rx="13" fill="#17171b" stroke="none" stroke-width="1.5"/>
+<text x="86.0" y="923" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#ffd34e" text-anchor="start">01–02</text>
+<text x="86.0" y="956" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#fff" text-anchor="start">Configure</text>
+<text x="86.0" y="985" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#eee5dd" text-anchor="start">Create rally and save plan</text>
+<path d="M423.4 906V1001" stroke="#514b4f" stroke-width="1"/>
+<text x="444.4" y="923" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#ffd34e" text-anchor="start">03–04</text>
+<text x="444.4" y="956" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#fff" text-anchor="start">Register</text>
+<text x="444.4" y="985" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#eee5dd" text-anchor="start">Open board QR and join</text>
+<path d="M781.8 906V1001" stroke="#514b4f" stroke-width="1"/>
+<text x="802.8" y="923" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#ffd34e" text-anchor="start">05–06</text>
+<text x="802.8" y="956" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#fff" text-anchor="start">Synchronize</text>
+<text x="802.8" y="985" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#eee5dd" text-anchor="start">Start once; poll snapshots</text>
+<path d="M1140.1999999999998 906V1001" stroke="#514b4f" stroke-width="1"/>
+<text x="1161.1999999999998" y="923" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#ffd34e" text-anchor="start">07–08</text>
+<text x="1161.1999999999998" y="956" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#fff" text-anchor="start">Compete</text>
+<text x="1161.1999999999998" y="985" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#eee5dd" text-anchor="start">Validate and save actions</text>
+<path d="M1498.6 906V1001" stroke="#514b4f" stroke-width="1"/>
+<text x="1519.6" y="923" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#ffd34e" text-anchor="start">09–10</text>
+<text x="1519.6" y="956" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#fff" text-anchor="start">Finalize</text>
+<text x="1519.6" y="985" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#eee5dd" text-anchor="start">Calculate ranks; reveal results</text>
+<text x="65" y="1053" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#4d484e" text-anchor="start">* New Full and Showcase. If coverage fails, renormalize objective weights. Local development uses PGlite when DATABASE_URL is unset.</text>
+</svg>

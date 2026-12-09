@@ -1,0 +1,229 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title"><title id="title">TerpRally system architecture</title>
+<defs><marker id="arrowWrite" markerWidth="9" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#a9122c"/></marker><marker id="arrowRead" markerWidth="9" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#514b52"/></marker></defs>
+<rect x="0" y="0" width="1920" height="1080" rx="0" fill="#f7f3ee" stroke="none" stroke-width="1.4"/>
+<rect x="42" y="35" width="9" height="44" rx="0" fill="#a9122c" stroke="none" stroke-width="1.4"/>
+<text x="69" y="72" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="700" fill="#18171b" text-anchor="start">TerpRally system architecture</text>
+<text x="1878" y="68" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#524a50" text-anchor="end">GITHUB MAIN · e8ce67d</text>
+<rect x="42" y="103" width="1836" height="100" rx="9" fill="#fdfbf8" stroke="#d9d0c8" stroke-width="1.4"/>
+<rect x="42" y="103" width="1836" height="29" rx="8" fill="#18171b" stroke="none" stroke-width="1.4"/>
+<rect x="42" y="124" width="1836" height="8" rx="0" fill="#18171b" stroke="none" stroke-width="1.4"/>
+<text x="57" y="123" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#fff" text-anchor="start">DEVELOPMENT &amp; RELEASE</text>
+<rect x="42" y="227" width="282" height="791" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<rect x="42" y="227" width="282" height="40" rx="8" fill="#18171b" stroke="none" stroke-width="1.4"/>
+<rect x="42" y="259" width="282" height="8" rx="0" fill="#18171b" stroke="none" stroke-width="1.4"/>
+<text x="57" y="254" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#fff" text-anchor="start">REACT BROWSERS</text>
+<rect x="386" y="227" width="814" height="791" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<rect x="386" y="227" width="814" height="40" rx="8" fill="#a9122c" stroke="none" stroke-width="1.4"/>
+<rect x="386" y="259" width="814" height="8" rx="0" fill="#a9122c" stroke="none" stroke-width="1.4"/>
+<text x="401" y="254" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#fff" text-anchor="start">NEXT.JS / TYPESCRIPT · VERCEL</text>
+<rect x="1274" y="227" width="604" height="791" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<rect x="1274" y="227" width="604" height="40" rx="8" fill="#18171b" stroke="none" stroke-width="1.4"/>
+<rect x="1274" y="259" width="604" height="8" rx="0" fill="#18171b" stroke="none" stroke-width="1.4"/>
+<text x="1289" y="254" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#fff" text-anchor="start">SUPABASE POSTGRESQL · TRANSACTION POOLER</text>
+<rect x="752" y="465" width="426" height="105" rx="9" fill="#fff7f5" stroke="#d9d0c8" stroke-width="1.4"/>
+<rect x="752" y="465" width="426" height="29" rx="8" fill="#a9122c" stroke="none" stroke-width="1.4"/>
+<rect x="752" y="486" width="426" height="8" rx="0" fill="#a9122c" stroke="none" stroke-width="1.4"/>
+<text x="767" y="485" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#fff" text-anchor="start">BUCKET BLITZ</text>
+<rect x="752" y="585" width="426" height="105" rx="9" fill="#fff7f5" stroke="#d9d0c8" stroke-width="1.4"/>
+<rect x="752" y="585" width="426" height="29" rx="8" fill="#a9122c" stroke="none" stroke-width="1.4"/>
+<rect x="752" y="606" width="426" height="8" rx="0" fill="#a9122c" stroke="none" stroke-width="1.4"/>
+<text x="767" y="605" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#fff" text-anchor="start">CLUTCH TIME</text>
+<rect x="752" y="705" width="426" height="105" rx="9" fill="#fff7f5" stroke="#d9d0c8" stroke-width="1.4"/>
+<rect x="752" y="705" width="426" height="29" rx="8" fill="#a9122c" stroke="none" stroke-width="1.4"/>
+<rect x="752" y="726" width="426" height="8" rx="0" fill="#a9122c" stroke="none" stroke-width="1.4"/>
+<text x="767" y="725" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#fff" text-anchor="start">TERP TAKES</text>
+<rect x="1597" y="462" width="258" height="348" rx="9" fill="#fffaea" stroke="#d9d0c8" stroke-width="1.4"/>
+<rect x="1597" y="462" width="258" height="29" rx="8" fill="#18171b" stroke="none" stroke-width="1.4"/>
+<rect x="1597" y="483" width="258" height="8" rx="0" fill="#18171b" stroke="none" stroke-width="1.4"/>
+<text x="1612" y="482" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#fff" text-anchor="start">CHAMPIONSHIP ENGINE</text>
+<path d="M 204 167.5 L 260 167.5" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 133 150 L 133 138 L 597 138 L 597 150" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 744 167.5 L 684 167.5" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 596 185 L 596 227" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1082 185 L 1082 227" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1490 167.5 L 1616 167.5" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1405 185 L 1405 227" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 304 310.5 L 408 310.5" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 700 318 L 710 318 L 710 455 L 700 455" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 183 414 L 183 435" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 183 472 L 183 494" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 304 510 L 350 510 L 350 387 L 408 387" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 625 414 L 625 450" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 304 377 L 333 377 L 333 467 L 408 467" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 304 532 L 363 532 L 363 494 L 408 494" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 183 579 L 183 547" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 700 467 L 723 467 L 723 310.5 L 752 310.5" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 965 337 L 965 362" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1178 310.5 L 1293 310.5" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1438 337 L 1438 349 L 1209 349 L 1209 391 L 1178 391" fill="none" stroke="#524a50" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowRead)"/>
+<path d="M 551 513 L 551 570" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 752 391 L 738 391 L 738 594 L 700 594" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 700 613 L 721 613 L 721 528 L 768 528" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 700 625 L 728 625 L 728 648 L 768 648" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 700 637 L 713 637 L 713 768 L 768 768" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 954 528 L 978 528" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 954 648 L 978 648" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 954 768 L 978 768" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1148 743 L 1191 743 L 1191 404 L 1178 404" fill="none" stroke="#524a50" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowRead)"/>
+<path d="M 1161 528 L 1293 528" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1161 648 L 1293 648" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1161 783 L 1293 783" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1293 744 L 1213 744 L 1213 760 L 1161 760" fill="none" stroke="#524a50" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowRead)"/>
+<path d="M 1312 420 L 1312 503" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1293 399 L 1285 399 L 1285 632 L 1293 632" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1293 406 L 1280 406 L 1280 739 L 1293 739" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1567 522 L 1611 522" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1567 648 L 1580 648 L 1580 537 L 1611 537" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1567 761 L 1588 761 L 1588 544 L 1611 544" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1726 553 L 1726 565" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1726 617 L 1726 629" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1726 686 L 1726 698" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1726 742 L 1726 754" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1726 797 L 1726 875" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1597 899.5 L 1567 899.5" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 551 648 L 551 755" fill="none" stroke="#524a50" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowRead)"/>
+<path d="M 680 648 L 680 665 L 708 665 L 708 940 L 1888 940 L 1888 492 L 1855 492" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<path d="M 1726 924 L 1726 981 L 964 981 L 964 924" fill="none" stroke="#524a50" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowRead)"/>
+<path d="M 1429 924 L 1429 966 L 1142 966 L 1142 924" fill="none" stroke="#524a50" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowRead)"/>
+<path d="M 752 899.5 L 593 899.5 L 593 850" fill="none" stroke="#524a50" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowRead)"/>
+<path d="M 408 772 L 304 772" fill="none" stroke="#524a50" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowRead)"/>
+<path d="M 408 823 L 304 823" fill="none" stroke="#524a50" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowRead)"/>
+<path d="M 440 850 L 440 900 L 304 900" fill="none" stroke="#524a50" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowRead)"/>
+<path d="M 475 850 L 475 1006 L 52 1006 L 52 327 L 62 327" fill="none" stroke="#524a50" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowRead)"/>
+<path d="M 183 924 L 183 949" fill="none" stroke="#a9122c" stroke-width="2" marker-end="url(#arrowWrite)"/>
+<rect x="62" y="150" width="142" height="35" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="133.0" y="172.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">GitHub · main</text>
+<rect x="260" y="150" width="157" height="35" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="338.5" y="172.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">CI validation</text>
+<rect x="509" y="150" width="175" height="35" rx="9" fill="#a9122c" stroke="#a9122c" stroke-width="1.4"/>
+<text x="596.5" y="172.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">Vercel deployment</text>
+<rect x="744" y="150" width="186" height="35" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="837.0" y="172.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Environment variables</text>
+<rect x="985" y="150" width="195" height="35" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1082.5" y="172.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Multiplayer load tests</text>
+<rect x="1320" y="150" width="170" height="35" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1405.0" y="172.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Ordered migrations</text>
+<rect x="1616" y="150" width="239" height="35" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1735.5" y="172.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Local PGlite (development)</text>
+<rect x="62" y="284" width="242" height="53" rx="9" fill="#18171b" stroke="#18171b" stroke-width="1.4"/>
+<text x="183.0" y="317.54" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">Presenter dashboard</text>
+<rect x="62" y="361" width="242" height="53" rx="9" fill="#18171b" stroke="#18171b" stroke-width="1.4"/>
+<text x="183.0" y="394.54" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">Stadium display</text>
+<rect x="88" y="435" width="190" height="37" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="183.0" y="459.26" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">Public invitation QR</text>
+<rect x="62" y="494" width="242" height="53" rx="9" fill="#18171b" stroke="#18171b" stroke-width="1.4"/>
+<text x="183.0" y="527.54" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">Mobile browser</text>
+<rect x="62" y="579" width="242" height="104" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="183.0" y="614.76" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">Swipe · pattern · memory</text>
+<text x="183.0" y="636.76" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">Responses · pairwise votes</text>
+<text x="183.0" y="658.76" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">Local motion &amp; cues</text>
+<rect x="62" y="724" width="242" height="61" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="183.0" y="749.26" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">Live state · champion</text>
+<text x="183.0" y="771.26" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">Podium · selected takes</text>
+<rect x="62" y="805" width="242" height="49" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="183.0" y="835.9" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#18171b" text-anchor="middle">Personal scorecard</text>
+<rect x="62" y="875" width="242" height="49" rx="9" fill="#ffd652" stroke="#e4b939" stroke-width="1.4"/>
+<text x="183.0" y="905.9" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#18171b" text-anchor="middle">Private reward QR</text>
+<rect x="62" y="949" width="242" height="43" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="183.0" y="976.26" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">Presenter verification</text>
+<rect x="408" y="284" width="292" height="53" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="554.0" y="317.22" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#18171b" text-anchor="middle">Token or signed cookie</text>
+<rect x="408" y="360" width="292" height="54" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="554.0" y="393.08" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#18171b" text-anchor="middle">Participant cookie · SHA-256</text>
+<rect x="408" y="450" width="292" height="63" rx="9" fill="#a9122c" stroke="#a9122c" stroke-width="1.4"/>
+<text x="554.0" y="475.72" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#fff" text-anchor="middle">HTTPS REST API</text>
+<text x="554.0" y="500.72" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#fff" text-anchor="middle">Authorization · validation</text>
+<rect x="408" y="570" width="292" height="78" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="554.0" y="603.22" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#18171b" text-anchor="middle">Game-phase controller</text>
+<text x="554.0" y="628.22" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#18171b" text-anchor="middle">Database clock · deadlines</text>
+<rect x="408" y="755" width="292" height="95" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="554.0" y="785.58" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#18171b" text-anchor="middle">Filtered state snapshots</text>
+<text x="554.0" y="808.58" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#18171b" text-anchor="middle">Session isolation</text>
+<text x="554.0" y="831.58" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#18171b" text-anchor="middle">Winner / presenter gate</text>
+<rect x="752" y="284" width="426" height="53" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="965.0" y="317.22" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#18171b" text-anchor="middle">Create · register · start</text>
+<rect x="752" y="362" width="426" height="58" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="965.0" y="385.58" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#18171b" text-anchor="middle">Competition configuration</text>
+<text x="965.0" y="408.58" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#18171b" text-anchor="middle">Sequences · prompts · deadlines</text>
+<rect x="768" y="503" width="186" height="50" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="861.0" y="522.76" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">Moving hoop</text>
+<text x="861.0" y="544.76" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">Release timing</text>
+<rect x="978" y="503" width="183" height="50" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1069.5" y="522.76" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">Shot physics</text>
+<text x="1069.5" y="544.76" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">Makes · precision</text>
+<rect x="768" y="623" width="186" height="50" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="861.0" y="642.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Sequence generation</text>
+<text x="861.0" y="663.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Current cue sequence</text>
+<rect x="978" y="623" width="183" height="50" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1069.5" y="642.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Tap validation</text>
+<text x="1069.5" y="663.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Correct-prefix credit</text>
+<rect x="768" y="743" width="186" height="50" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="861.0" y="762.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Prompt selection</text>
+<text x="861.0" y="783.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Local text moderation</text>
+<rect x="978" y="743" width="183" height="50" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1069.5" y="762.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Submit · vote</text>
+<text x="1069.5" y="783.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Early phase advance</text>
+<rect x="752" y="875" width="426" height="49" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="965.0" y="906.22" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#18171b" text-anchor="middle">postgres.js · TLS transport</text>
+<rect x="1293" y="284" width="562" height="53" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1574.0" y="317.22" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#18171b" text-anchor="middle">Sessions · participants · game plans</text>
+<rect x="1293" y="362" width="562" height="58" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1574.0" y="385.76" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">SQL functions · constraints · locks</text>
+<text x="1574.0" y="407.76" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18171b" text-anchor="middle">Deadline, duplicate &amp; shot/take rate guards</text>
+<rect x="1293" y="503" width="274" height="50" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1430.0" y="522.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Shot submissions</text>
+<text x="1430.0" y="543.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Basket counts · precision</text>
+<rect x="1293" y="623" width="274" height="50" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1430.0" y="642.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Memory submissions</text>
+<text x="1430.0" y="663.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Prefix counts · perfect plays</text>
+<rect x="1293" y="729" width="274" height="78" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1430.0" y="752.44" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Takes · matchups · votes</text>
+<text x="1430.0" y="773.44" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Balanced pair assignment</text>
+<text x="1430.0" y="794.44" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Vote validation · exposure</text>
+<rect x="1611" y="502" width="230" height="51" rx="9" fill="#ffd652" stroke="#e4b939" stroke-width="1.4"/>
+<text x="1726.0" y="532.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Eligibility · vote coverage</text>
+<rect x="1611" y="565" width="230" height="52" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1726.0" y="586.3" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#18171b" text-anchor="middle">Basket · memory normalization</text>
+<text x="1726.0" y="605.3" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#18171b" text-anchor="middle">Smoothed win rate</text>
+<rect x="1611" y="629" width="230" height="57" rx="9" fill="#ffd652" stroke="#e4b939" stroke-width="1.4"/>
+<text x="1726.0" y="652.8" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#18171b" text-anchor="middle">45% basket · 10% memory</text>
+<text x="1726.0" y="671.8" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#18171b" text-anchor="middle">45% creative · objective fallback</text>
+<rect x="1611" y="698" width="230" height="44" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1726.0" y="725.44" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Merit ties · secure draw</text>
+<rect x="1611" y="754" width="230" height="43" rx="9" fill="#fff" stroke="#d9d0c8" stroke-width="1.4"/>
+<text x="1726.0" y="780.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Atomic winner selection</text>
+<rect x="1293" y="875" width="274" height="49" rx="9" fill="#ffd652" stroke="#e4b939" stroke-width="1.4"/>
+<text x="1430.0" y="904.94" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#18171b" text-anchor="middle">Reference · manual distribution</text>
+<rect x="1597" y="875" width="258" height="49" rx="9" fill="#18171b" stroke="#18171b" stroke-width="1.4"/>
+<text x="1726.0" y="905.58" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">Persisted ranks · winner</text>
+<text x="630" y="215" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">hosts</text>
+<text x="1142" y="215" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">HTTP workload</text>
+<text x="1553" y="155" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">apply</text>
+<text x="1435" y="215" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">apply</text>
+<text x="356" y="299" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">login</text>
+<text x="217" y="489" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">scan</text>
+<text x="362" y="375" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">cookie</text>
+<text x="359" y="456" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">poll</text>
+<text x="386" y="519" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">join</text>
+<text x="223" y="567" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">inputs</text>
+<text x="1235" y="298" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">persist</text>
+<text x="1238" y="338" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#524a50" text-anchor="middle">start</text>
+<text x="603" y="548" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">poll / act</text>
+<text x="1238" y="515" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">save shot</text>
+<text x="1238" y="635" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">save play</text>
+<text x="1238" y="770" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">save / assign</text>
+<text x="1248" y="736" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#524a50" text-anchor="middle">pairs</text>
+<text x="1353" y="454" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">enforce</text>
+<text x="610" y="699" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#524a50" text-anchor="middle">phase state</text>
+<text x="1042" y="933" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#a9122c" text-anchor="middle">finalize when due</text>
+<text x="1586" y="970" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#524a50" text-anchor="middle">ranked rows</text>
+<text x="1344" y="955" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#524a50" text-anchor="middle">scoped reward</text>
+<text x="664" y="885" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#524a50" text-anchor="middle">SQL reads</text>
+<text x="356" y="760" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#524a50" text-anchor="middle">board</text>
+<text x="356" y="810" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#524a50" text-anchor="middle">player</text>
+<text x="355" y="888" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#524a50" text-anchor="middle">winner</text>
+<text x="390" y="996" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#524a50" text-anchor="middle">operator snapshot</text>
+<text x="64" y="1049" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#a9122c" text-anchor="start">SOLID  REQUESTS &amp; OPERATIONS</text>
+<text x="392" y="1049" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#524a50" text-anchor="start">DASHED  STATE &amp; RESPONSES</text>
+<text x="1854" y="1049" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#524a50" text-anchor="end">WEIGHTS · NEW FULL &amp; SHOWCASE · IF VOTING QUALIFIES</text>
+</svg>
