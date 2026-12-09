@@ -720,9 +720,11 @@ export function ContinuousBucketCourt({
   const [issue, setIssue] = useState("");
   const [swishes, setSwishes] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
   const held = useRef<{ pointer: number; from: Point } | null>(null);
   const inFlight = useRef(0);
   const active = useRef(true);
+  const shotOutcomes = useRef(new Map<string, boolean>());
 
   useEffect(() => {
     active.current = true;
@@ -731,19 +733,36 @@ export function ContinuousBucketCourt({
     };
   }, []);
 
+  const syncStreak = useCallback((shotId: string, made: boolean) => {
+    shotOutcomes.current.set(shotId, made);
+    let current = 0;
+    let best = 0;
+    for (const outcome of shotOutcomes.current.values()) {
+      if (outcome) {
+        current += 1;
+        if (current > best) best = current;
+      } else {
+        current = 0;
+      }
+    }
+    setStreak(current);
+    setBestStreak(best);
+  }, []);
+
   const onLanding = useCallback(
     (shot: AirborneShot) => {
       setAirborne((current) => current.filter((entry) => entry.id !== shot.id));
-      if (shot.trajectory.made) {
+      const confirmedMade = shotOutcomes.current.get(shot.id);
+      const made = confirmedMade ?? shot.trajectory.made;
+      syncStreak(shot.id, made);
+      if (made) {
         setSwishes((count) => count + 1);
-        setStreak((count) => count + 1);
         playSwish();
         setFeedback(
           shot.trajectory.precision >= 800 ? "PURE SWISH!" : "SWISH!",
         );
         return;
       }
-      setStreak(0);
       playMiss();
       if (shot.trajectory.model === "court") {
         if (shot.trajectory.rimContact) {
@@ -761,7 +780,7 @@ export function ContinuousBucketCourt({
       }
       setFeedback("Missed");
     },
-    [hoop.depth],
+    [hoop.depth, syncStreak],
   );
 
   function clear(event: PointerEvent<SVGSVGElement>) {
@@ -811,6 +830,7 @@ export function ContinuousBucketCourt({
       .then((receipt) => {
         if (!active.current) return;
         setAcknowledged((current) => Math.max(current, receipt.baskets));
+        syncStreak(shotId, receipt.made);
         if (receipt.hoopX !== undefined) {
           const reconciled = evaluateShot(gesture, {
             ...hoop,
@@ -847,11 +867,13 @@ export function ContinuousBucketCourt({
         <span>
           <strong>{score}</strong> {score === 1 ? "basket" : "baskets"}
         </span>
-        {streak >= 2 && (
-          <span className="streak-badge" aria-live="polite">
+        {streak >= 2 ? (
+          <span key={streak} className="streak-badge" aria-live="polite">
             {streak} IN A ROW
           </span>
-        )}
+        ) : bestStreak >= 2 ? (
+          <span className="best-streak">Best streak · {bestStreak}</span>
+        ) : null}
       </div>
       <Court
         hoop={hoop}

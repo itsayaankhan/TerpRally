@@ -257,6 +257,38 @@ async function buildSnapshot(
     );
     own.creativePerformance = personal?.score ?? 0;
   }
+  const topTakeEntries =
+    finished && creative && !revealing
+      ? await db.query<{
+          text: string;
+          author: string;
+          wins: number;
+          comparisons: number;
+        }>(
+          `select r.body as text, p.display_name as author,
+             coalesce(e.wins, 0)::int as wins,
+             coalesce(e.completed, 0)::int as comparisons
+           from rally.takes_responses r
+           join rally.session_participants p on p.id = r.participant_id
+           left join rally.takes_exposures e
+             on e.session_id = r.session_id and e.participant_id = r.participant_id
+           where r.session_id = $1 and not r.hidden
+           order by coalesce((e.wins + 2)::float8 / (e.completed + 4), 0) desc,
+             coalesce(e.wins, 0) desc, r.id asc
+           limit 3`,
+          [session.id],
+        )
+      : [];
+  const topTakes =
+    creative && topTakeEntries.length > 0
+      ? {
+          prompt: creative.prompt,
+          entries: topTakeEntries.map((entry) => ({
+            ...entry,
+            author: safeDisplayName(entry.author),
+          })),
+        }
+      : undefined;
   return {
     format: "arcade",
     ...(creative ? { fullRally: true } : {}),
@@ -348,6 +380,7 @@ async function buildSnapshot(
           },
         }
       : {}),
+    ...(topTakes ? { topTakes } : {}),
     clutchTotalPositions,
     results:
       results?.map((row) => ({

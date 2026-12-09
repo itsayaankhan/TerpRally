@@ -19,10 +19,10 @@ import {
   BucketCourt,
   ContinuousBucketCourt,
 } from "./bucket-court";
-import { Brand } from "./brand";
+import { Brand, TestudoMascot } from "./brand";
 import { post, requestData, RequestError } from "./session-client";
-
 import { TerpTakes } from "./terp-takes";
+import { WinnerConfetti } from "./winner-confetti";
 
 export default function LobbyScreen({
   code,
@@ -447,11 +447,15 @@ export default function LobbyScreen({
         board
         players={arcade.participantCount}
       >
+        {arcade.championship.winner && <WinnerConfetti />}
         <section className="champion-reveal">
+          <TestudoMascot size={68} className="champion-testudo" />
           <p className="show-kicker">TERPRALLY · HALFTIME FINAL</p>
           <h3>{arcade.championship.winner ?? "No eligible winner"}</h3>
           {arcade.championship.winner && (
-            <p>Example reward · {arcade.session.event.reward}</p>
+            <p className="champion-reward-line">
+              {arcade.session.event.reward}
+            </p>
           )}
         </section>
         <ol className="podium podium-results" aria-label="Podium">
@@ -462,11 +466,35 @@ export default function LobbyScreen({
                 <strong className="podium-rank">#{row.rank}</strong>
                 <span className="podium-name">{row.displayName}</span>
                 <span className="podium-stat">
-                  {((row.performance ?? 0) * 100).toFixed(1)}%
+                  {((row.performance ?? 0) * 100).toFixed(1)}% rally score
                 </span>
               </li>
             ))}
         </ol>
+        {arcade.topTakes && arcade.topTakes.entries.length > 0 && (
+          <section
+            className="top-takes-showcase"
+            aria-label="Crowd favorite takes"
+          >
+            <p className="show-kicker">CROWD FAVORITE TERP TAKES</p>
+            <p className="top-takes-prompt">{arcade.topTakes.prompt}</p>
+            <ol className="top-takes-list">
+              {arcade.topTakes.entries.map((entry, idx) => (
+                <li key={idx}>
+                  <span className="top-take-rank">#{idx + 1}</span>
+                  <div>
+                    <blockquote>&ldquo;{entry.text}&rdquo;</blockquote>
+                    <small>
+                      — {entry.author}
+                      {entry.comparisons > 0 &&
+                        ` · ${entry.wins}/${entry.comparisons} crowd votes won`}
+                    </small>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
       </ArcadeShell>
     );
   }
@@ -482,7 +510,14 @@ export default function LobbyScreen({
         board={false}
         players={arcade.participantCount}
       >
+        {rewardReference && <WinnerConfetti />}
         <section className="champion-reveal">
+          {rewardReference && (
+            <TestudoMascot size={62} className="champion-testudo" />
+          )}
+          <p className="show-kicker">
+            {rewardReference ? "FIRST PLACE CHAMPION" : "HALFTIME FINAL"}
+          </p>
           <h3>
             {rewardReference
               ? "You’re the champion!"
@@ -490,6 +525,11 @@ export default function LobbyScreen({
                 ? `${winner} wins`
                 : "No eligible winner"}
           </h3>
+          {rewardReference && (
+            <Link className="reward-cta-btn" href={`/play/${code}/reward`}>
+              Open Your Reward &amp; Claim QR →
+            </Link>
+          )}
         </section>
         {personal && <ChampionshipScorecard rally={arcade} player={personal} />}
         {arcade.fullRally && !creativeScored && (
@@ -498,12 +538,29 @@ export default function LobbyScreen({
             placement.
           </p>
         )}
-        {rewardReference && (
-          <p className="notice">
-            <Link href={`/play/${code}/reward`}>
-              Open your private reward and claim QR
-            </Link>
-          </p>
+        {arcade.topTakes && arcade.topTakes.entries.length > 0 && (
+          <section
+            className="top-takes-showcase"
+            aria-label="Crowd favorite takes"
+          >
+            <p className="show-kicker">CROWD FAVORITE TERP TAKES</p>
+            <p className="top-takes-prompt">{arcade.topTakes.prompt}</p>
+            <ol className="top-takes-list">
+              {arcade.topTakes.entries.map((entry, idx) => (
+                <li key={idx}>
+                  <span className="top-take-rank">#{idx + 1}</span>
+                  <div>
+                    <blockquote>&ldquo;{entry.text}&rdquo;</blockquote>
+                    <small>
+                      — {entry.author}
+                      {entry.comparisons > 0 &&
+                        ` · ${entry.wins}/${entry.comparisons} crowd votes won`}
+                    </small>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
         )}
       </ArcadeShell>
     );
