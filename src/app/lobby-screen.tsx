@@ -251,7 +251,7 @@ export default function LobbyScreen({
       try {
         const updated = await requestData<SessionState>(`${path}/shot`, {
           ...post(shot),
-          timeoutMs: 1200,
+          timeoutMs: 6000,
         });
         accept(updated);
         return;
@@ -263,7 +263,7 @@ export default function LobbyScreen({
           continue;
         // A request may have committed even if its response was lost.
         const current = await requestData<SessionState>(path, {
-          timeoutMs: 1000,
+          timeoutMs: 6000,
         }).catch(() => null);
         if (current) accept(current);
         if (
@@ -288,13 +288,13 @@ export default function LobbyScreen({
     try {
       return await requestData<ContinuousShotReceipt>(`${path}/shot`, {
         ...payload,
-        timeoutMs: 1600,
+        timeoutMs: 6000,
       });
     } catch (error) {
       if (error instanceof RequestError && error.status < 500) throw error;
       return requestData<ContinuousShotReceipt>(`${path}/shot`, {
         ...payload,
-        timeoutMs: 2300,
+        timeoutMs: 8000,
       });
     }
   }
@@ -306,7 +306,7 @@ export default function LobbyScreen({
       try {
         const updated = await requestData<SessionState>(`${path}/play`, {
           ...payload,
-          timeoutMs: 1600,
+          timeoutMs: 6000,
         });
         accept(updated);
         return true;
