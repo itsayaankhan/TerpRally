@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { isJoinCode, normalizeJoinCode } from "@/competition/codes";
-import { Brand } from "./brand";
+import { Brand, TestudoMascot } from "./brand";
 
 export default function JoinCode() {
   const router = useRouter();
@@ -16,7 +16,10 @@ export default function JoinCode() {
       <Brand />
       <div className="entry-layout">
         <section className="matchup entry-hero">
-          <span className="eyebrow">MARYLAND BASKETBALL</span>
+          <div className="entry-hero-top">
+            <span className="eyebrow">MARYLAND BASKETBALL</span>
+            <TestudoMascot size={58} className="entry-testudo" />
+          </div>
           <h1>
             Win the
             <br /> halftime <span className="opponent">Maryland game show</span>

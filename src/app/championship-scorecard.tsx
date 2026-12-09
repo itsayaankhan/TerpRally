@@ -13,6 +13,9 @@ export function ChampionshipScorecard({
       (best, result) => (result.rank ? Math.max(best, result.baskets) : best),
       0,
     );
+  const basketballShare = basketballBase
+    ? Math.round((player.baskets / basketballBase) * 100)
+    : 0;
 
   return (
     <section
@@ -25,7 +28,7 @@ export function ChampionshipScorecard({
           <strong>{player.rank ? `#${player.rank}` : "Unranked"}</strong>
         </p>
         <p>
-          <span>Overall score</span>
+          <span>Rally score</span>
           <strong>
             {player.performance === undefined
               ? "—"
@@ -35,7 +38,7 @@ export function ChampionshipScorecard({
       </div>
       {player.rank === undefined && (
         <p className="rules">
-          An overall score requires qualifying participation.
+          An overall rally score requires qualifying participation.
         </p>
       )}
       <dl className="scorecard-games">
@@ -45,10 +48,9 @@ export function ChampionshipScorecard({
             {player.baskets} {player.baskets === 1 ? "basket" : "baskets"}
             {player.rank && (
               <small>
-                {basketballBase
-                  ? ((player.baskets / basketballBase) * 100).toFixed(1)
-                  : "0.0"}
-                % normalized
+                {basketballBase > 0 && player.baskets === basketballBase
+                  ? "Top shooter (100%)"
+                  : `${basketballShare}% of top shooter`}
               </small>
             )}
           </dd>
@@ -59,6 +61,16 @@ export function ChampionshipScorecard({
             <dd>
               {player.clutch.correctPositions}/{rally.clutchTotalPositions}{" "}
               passes
+              {rally.clutchTotalPositions ? (
+                <small>
+                  {Math.round(
+                    (player.clutch.correctPositions /
+                      rally.clutchTotalPositions) *
+                      100,
+                  )}
+                  % accuracy
+                </small>
+              ) : null}
             </dd>
           </div>
         )}
@@ -69,12 +81,17 @@ export function ChampionshipScorecard({
               {rally.championship?.creativeScored
                 ? player.creativePerformance === undefined
                   ? "—"
-                  : `${(player.creativePerformance * 100).toFixed(1)}%`
+                  : `${(player.creativePerformance * 100).toFixed(1)}% crowd win rate`
                 : "Unscored"}
             </dd>
           </div>
         )}
       </dl>
+      <p className="scorecard-explainer">
+        Rally score combines your Bucket Blitz pace (vs. top shooter), Clutch
+        Time pass accuracy
+        {rally.fullRally ? ", and Terp Takes crowd win rate." : "."}
+      </p>
     </section>
   );
 }

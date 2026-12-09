@@ -148,6 +148,15 @@ export async function mutateTake(
         clean.text ?? null,
       ],
     );
+    if (result.outcome === "ok") {
+      await maybeAdvanceTakesPhase(
+        session.id,
+        session.game_plan,
+        "takesSubmit",
+        takes.submitAt,
+        session.now.getTime(),
+      );
+    }
     return result.outcome;
   }
   if (
@@ -168,7 +177,56 @@ export async function mutateTake(
       input.side === "left",
     ],
   );
+  if (result.outcome === "ok") {
+    await maybeAdvanceTakesPhase(
+      session.id,
+      session.game_plan,
+      "takesVote",
+      takes.voteAt,
+      session.now.getTime(),
+    );
+  }
   return result.outcome;
+}
+
+async function maybeAdvanceTakesPhase(
+  sessionId: string,
+  plan: GamePlan,
+  phaseName: "takesSubmit" | "takesVote",
+  phaseStartMs: number,
+  nowMs: number,
+) {
+  const db = await database();
+  const [status] = await db.query<{ done: boolean }>(
+    phaseName === "takesSubmit"
+      ? `select
+           (select count(*)::int from rally.session_participants where session_id = $1) > 0
+           and (select count(*)::int from rally.takes_responses where session_id = $1) >=
+               (select count(*)::int from rally.session_participants where session_id = $1) as done`
+      : `select
+           (select count(*)::int from rally.valid_takes_matches where session_id = $1) > 0
+           and not exists(
+             select 1 from rally.valid_takes_matches where session_id = $1 and vote is null
+           ) as done`,
+    [sessionId],
+  );
+  if (!status?.done) return;
+  const elapsedSeconds = Math.max(1, Math.ceil((nowMs - phaseStartMs) / 1000));
+  const targetSeconds = elapsedSeconds + 1;
+  let changed = false;
+  const updatedPlan = plan.map((phase) => {
+    if (phase.game === phaseName && phase.seconds > targetSeconds) {
+      changed = true;
+      return { ...phase, seconds: targetSeconds };
+    }
+    return phase;
+  });
+  if (!changed) return;
+  await db.query(
+    `update rally.sessions set game_plan = $2::text::jsonb
+     where id = $1 and finalized_at is null and cancelled_at is null`,
+    [sessionId, JSON.stringify(updatedPlan)],
+  );
 }
 
 function isUuid(value: unknown): value is string {

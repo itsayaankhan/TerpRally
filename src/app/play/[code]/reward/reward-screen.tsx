@@ -7,7 +7,9 @@ import { useEffect, useState } from "react";
 import type { SessionState } from "@/competition/contracts";
 import { ChampionshipScorecard } from "@/app/championship-scorecard";
 import { ArcadeShell } from "@/app/arcade-shell";
+import { TestudoMascot } from "@/app/brand";
 import { requestData } from "@/app/session-client";
+import { WinnerConfetti } from "@/app/winner-confetti";
 
 export function RewardScreen({ code }: { code: string }) {
   const [state, setState] = useState<SessionState | null>();
@@ -67,8 +69,10 @@ export function RewardScreen({ code }: { code: string }) {
       players={0}
     >
       <section className="champion-reveal">
+        {visible && <WinnerConfetti />}
         {visible ? (
           <>
+            <TestudoMascot size={64} className="champion-testudo" />
             <p className="show-kicker">FIRST PLACE · MARYLAND HALFTIME</p>
             <h3>{championship.winner}</h3>
             <ChampionshipScorecard rally={rally} player={player} />

@@ -223,6 +223,15 @@ export interface ArcadeSessionState {
     distributedAt?: string | null;
     creativeScored?: boolean;
   };
+  topTakes?: {
+    prompt: string;
+    entries: {
+      text: string;
+      author: string;
+      wins: number;
+      comparisons: number;
+    }[];
+  };
 }
 
 export type SessionState = LegacySessionState | ArcadeSessionState;
