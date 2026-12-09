@@ -62,6 +62,36 @@ export async function takesSnapshot(
         where r.session_id = $1 and p.identity_hash = $2) as submitted`,
     [id, token ? digest(token) : ""],
   );
+  if (voting && counts.assigned === 0) {
+    const [row] = await db.query<{
+      game_plan: GamePlan | null;
+      now: Date;
+    }>(
+      "select game_plan, clock_timestamp() as now from rally.sessions where id = $1 and finalized_at is null and cancelled_at is null",
+      [id],
+    );
+    if (row?.game_plan) {
+      const elapsedSeconds = Math.max(
+        1,
+        Math.ceil((row.now.getTime() - takes.voteAt) / 1000),
+      );
+      const targetSeconds = elapsedSeconds + 3;
+      let changed = false;
+      const updatedPlan = row.game_plan.map((phase) => {
+        if (phase.game === "takesVote" && phase.seconds > targetSeconds) {
+          changed = true;
+          return { ...phase, seconds: targetSeconds };
+        }
+        return phase;
+      });
+      if (changed) {
+        await db.query(
+          "update rally.sessions set game_plan = $2::text::jsonb where id = $1 and finalized_at is null and cancelled_at is null",
+          [id, JSON.stringify(updatedPlan)],
+        );
+      }
+    }
+  }
   const [match] =
     voting && token
       ? await db.query<{ id: string; left: string; right: string }>(
