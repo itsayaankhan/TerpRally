@@ -261,7 +261,7 @@ export async function createSession(request: NextRequest) {
         const [created] = await db.query<{ id: string }>(
           `insert into rally.sessions
             (join_code, opponent, tipoff_at, venue, mode, reward_title, reward_note, event_title, game_plan, trivia_seconds)
-            values ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, 20) returning id`,
+            values ($1, $2, $3, $4, $5, $6, $7, $8, $9::text::jsonb, 20) returning id`,
           [
             code,
             opponent,

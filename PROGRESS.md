@@ -1,5 +1,9 @@
 # TerpRally progress
 
+## Hosted PostgreSQL JSON binding
+
+- Production event creation returned SQLSTATE 23514 after authentication succeeded. A read-only check against Supabase reproduced postgres.js binding a serialized game-plan array as a JSON string. Session creation and Clutch Time submission now bind serialized JSON as text before casting to JSONB. All 14 hosted migrations were confirmed present.
+
 ## Main branch integration
 
 - Integrated the Maryland theme branch’s red browser theme color, lobby join-code banner, and projector podium cards. The podium uses persisted championship ranks, and the player scorecard, private QR, and three-game flows retain their existing behavior.

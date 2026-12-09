@@ -89,7 +89,7 @@ export async function saveClutchPlay(
   if (!window || !expected || !isMemoryInput(values, expected.length))
     return "invalid";
   const [saved] = await db.query<{ outcome: string }>(
-    "select rally.save_clutch_play($1, $2, $3, $4::jsonb, $5, $6, $7, $8) as outcome",
+    "select rally.save_clutch_play($1, $2, $3, $4::text::jsonb, $5, $6, $7, $8) as outcome",
     [
       session.id,
       digest(token),
