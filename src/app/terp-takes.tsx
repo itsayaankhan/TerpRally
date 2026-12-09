@@ -112,9 +112,11 @@ export function TerpTakes({
             </div>
           ) : (
             <p className="takes-waiting">
-              {joined
-                ? "All matchups voted — waiting for the crowd clock."
-                : "Voting is open to registered players."}
+              {!joined
+                ? "Voting is open to registered players."
+                : takes.assigned === 0
+                  ? "At least 3 players must submit takes for anonymous head-to-head voting. Scoring will use Bucket Blitz and Clutch Time."
+                  : "All matchups voted — waiting for the crowd clock."}
             </p>
           )}
         </>
@@ -195,11 +197,15 @@ export function TerpTakes({
           )}
         </>
       )}
-      {voted && stage === "takesVote" && !error && (
-        <p className="takes-confirmed" role="status">
-          Vote locked. Next matchup incoming…
-        </p>
-      )}
+      {voted &&
+        matchup &&
+        voted === matchup.id &&
+        stage === "takesVote" &&
+        !error && (
+          <p className="takes-confirmed" role="status">
+            Vote locked. Next matchup incoming…
+          </p>
+        )}
       {error && (
         <p role="alert" className="arcade-error">
           {error}
